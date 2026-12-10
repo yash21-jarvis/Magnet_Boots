@@ -61,6 +61,7 @@
       this.invulnTimer = 0;
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
+      this.jumpLockTimer = 0;
     }
 
     reset(x, y) {
@@ -82,14 +83,24 @@
       this.invulnTimer = 0;
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
+      this.jumpLockTimer = 0;
     }
 
     applyBasicMovement(dt, input) {
       if (!this.alive) {
         return;
       }
+      if (this.jumpLockTimer > 0) {
+        this.jumpLockTimer = Math.max(0, this.jumpLockTimer - dt);
+      }
 
-      const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      const isWall =
+        this.gravityDir === GRAVITY_DIRS.LEFT ||
+        this.gravityDir === GRAVITY_DIRS.RIGHT;
+      const moveDir = isWall
+        ? (input.up ? 1 : 0) - (input.down ? 1 : 0)
+        : (input.right ? 1 : 0) - (input.left ? 1 : 0);
+
       const accel = this.grounded
         ? MOVEMENT_CONFIG.GROUND_ACCEL
         : MOVEMENT_CONFIG.AIR_ACCEL;
@@ -97,19 +108,22 @@
         ? MOVEMENT_CONFIG.GROUND_FRICTION
         : MOVEMENT_CONFIG.AIR_FRICTION;
 
+      // Tangent velocity axis: vx on floor/ceiling, vy on left/right walls (up is -vy)
+      let tVel = isWall ? -this.vy : this.vx;
       if (moveDir !== 0) {
         this.facing = moveDir;
-        this.vx += moveDir * accel * dt;
-        if (Math.abs(this.vx) > MOVEMENT_CONFIG.MAX_SPEED) {
-          this.vx = moveDir * MOVEMENT_CONFIG.MAX_SPEED;
+        tVel += moveDir * accel * dt;
+        if (Math.abs(tVel) > MOVEMENT_CONFIG.MAX_SPEED) {
+          tVel = moveDir * MOVEMENT_CONFIG.MAX_SPEED;
         }
-      } else if (Math.abs(this.vx) > 0) {
+      } else if (Math.abs(tVel) > 0) {
         const drop = friction * dt;
-        if (Math.abs(this.vx) <= drop) {
-          this.vx = 0;
-        } else {
-          this.vx -= Math.sign(this.vx) * drop;
-        }
+        tVel = Math.abs(tVel) <= drop ? 0 : tVel - Math.sign(tVel) * drop;
+      }
+      if (isWall) {
+        this.vy = -tVel;
+      } else {
+        this.vx = tVel;
       }
 
       if (this.grounded) {
@@ -125,17 +139,51 @@
       }
 
       if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
-        this.vy = -MOVEMENT_CONFIG.JUMP_SPEED;
-        this.grounded = false;
-        this.coyoteTimer = 0;
-        this.jumpBufferTimer = 0;
+        this.jumpOffSurface();
       }
 
-      // Apply gravity
-      this.vy = Math.min(
-        MOVEMENT_CONFIG.MAX_FALL_SPEED,
-        this.vy + MOVEMENT_CONFIG.GRAVITY * dt
-      );
+      // Apply gravity along current gravityDir
+      const grav = MOVEMENT_CONFIG.GRAVITY * dt;
+      switch (this.gravityDir) {
+        case GRAVITY_DIRS.UP:
+          this.vy = Math.max(-MOVEMENT_CONFIG.MAX_FALL_SPEED, this.vy - grav);
+          break;
+        case GRAVITY_DIRS.LEFT:
+          this.vx = Math.max(-MOVEMENT_CONFIG.MAX_FALL_SPEED, this.vx - grav);
+          break;
+        case GRAVITY_DIRS.RIGHT:
+          this.vx = Math.min(MOVEMENT_CONFIG.MAX_FALL_SPEED, this.vx + grav);
+          break;
+        case GRAVITY_DIRS.DOWN:
+        default:
+          this.vy = Math.min(MOVEMENT_CONFIG.MAX_FALL_SPEED, this.vy + grav);
+          break;
+      }
+    }
+
+    jumpOffSurface() {
+      const spd = MOVEMENT_CONFIG.JUMP_SPEED;
+      switch (this.gravityDir) {
+        case GRAVITY_DIRS.UP:
+          this.vy = spd;
+          break;
+        case GRAVITY_DIRS.LEFT:
+          this.vx = spd;
+          break;
+        case GRAVITY_DIRS.RIGHT:
+          this.vx = -spd;
+          break;
+        case GRAVITY_DIRS.DOWN:
+        default:
+          this.vy = -spd;
+          break;
+      }
+      this.grounded = false;
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
+      this.jumpLockTimer = 0.14;
+      this.magnetConnected = false;
+      this.attachedSurface = null;
     }
 
     getCenter() {

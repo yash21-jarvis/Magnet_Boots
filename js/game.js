@@ -318,6 +318,14 @@
     }
 
     resolveBasicPlatforms(player, platforms) {
+      const dirs = global.MagnetBoots.GRAVITY_DIRS || {
+        DOWN: "down",
+        UP: "up",
+        LEFT: "left",
+        RIGHT: "right",
+      };
+      player.grounded = false;
+
       // Horizontal movement & resolution
       player.x += player.vx * this.fixedDt;
       for (let i = 0; i < platforms.length; i += 1) {
@@ -330,8 +338,14 @@
         ) {
           if (player.vx > 0) {
             player.x = p.x - player.w;
+            if (player.gravityDir === dirs.RIGHT) {
+              player.grounded = true;
+            }
           } else if (player.vx < 0) {
             player.x = p.x + p.w;
+            if (player.gravityDir === dirs.LEFT) {
+              player.grounded = true;
+            }
           }
           player.vx = 0;
         }
@@ -339,7 +353,6 @@
 
       // Vertical movement & resolution
       player.y += player.vy * this.fixedDt;
-      player.grounded = false;
       for (let i = 0; i < platforms.length; i += 1) {
         const p = platforms[i];
         if (
@@ -350,12 +363,16 @@
         ) {
           if (player.vy >= 0) {
             player.y = p.y - player.h;
-            player.vy = 0;
-            player.grounded = true;
+            if (player.gravityDir === dirs.DOWN) {
+              player.grounded = true;
+            }
           } else if (player.vy < 0) {
             player.y = p.y + p.h;
-            player.vy = 0;
+            if (player.gravityDir === dirs.UP) {
+              player.grounded = true;
+            }
           }
+          player.vy = 0;
         }
       }
     }
@@ -368,29 +385,16 @@
       }
 
       this.player.applyBasicMovement(dt, this.input);
+      this.resolveBasicPlatforms(this.player, this.testRoom.platforms);
+
       if (this.magnet) {
         const wasConnected = this.player.magnetConnected;
         this.magnet.update(dt, this.player, this.testRoom.platforms);
-        if (this.magnet.active && this.player.attachedSurface && !this.player.grounded) {
-          // Gentle magnetic attraction toward nearest metal surface
-          const p = this.player.attachedSurface;
-          const pcx = this.player.x + this.player.w * 0.5;
-          const pcy = this.player.y + this.player.h * 0.5;
-          const nearestX = Math.max(p.x, Math.min(pcx, p.x + p.w));
-          const nearestY = Math.max(p.y, Math.min(pcy, p.y + p.h));
-          const dx = nearestX - pcx;
-          const dy = nearestY - pcy;
-          const dist = Math.hypot(dx, dy);
-          if (dist > 0.5) {
-            this.player.vx += (dx / dist) * this.magnet.pullStrength * dt;
-            this.player.vy += (dy / dist) * this.magnet.pullStrength * dt;
-          }
-        }
         if (wasConnected !== this.player.magnetConnected) {
           this.notify();
         }
       }
-      this.resolveBasicPlatforms(this.player, this.testRoom.platforms);
+
       this.player.updateAnimation(dt);
 
       this.input.jumpJustPressed = false;

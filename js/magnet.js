@@ -89,46 +89,214 @@
       }
     }
 
-    isNearMetal(player, platforms) {
+    getGravityVector(gravityDir) {
+      const dirs = MagnetBoots.GRAVITY_DIRS || {
+        DOWN: "down",
+        UP: "up",
+        LEFT: "left",
+        RIGHT: "right",
+      };
+      switch (gravityDir) {
+        case dirs.UP:
+          return { gx: 0, gy: -1 };
+        case dirs.LEFT:
+          return { gx: -1, gy: 0 };
+        case dirs.RIGHT:
+          return { gx: 1, gy: 0 };
+        case dirs.DOWN:
+        default:
+          return { gx: 0, gy: 1 };
+      }
+    }
+
+    detectMetalSurfaces(player, platforms, probeDist) {
       const metalType = MagnetBoots.SURFACE_TYPES
         ? MagnetBoots.SURFACE_TYPES.METAL
         : "metal";
-      const r = this.attachRange;
+      const dirs = MagnetBoots.GRAVITY_DIRS || {
+        DOWN: "down",
+        UP: "up",
+        LEFT: "left",
+        RIGHT: "right",
+      };
+      const pad = typeof probeDist === "number" ? probeDist : 4;
+      const minOverlap = 5;
+      const hits = [];
+
       for (let i = 0; i < platforms.length; i += 1) {
         const p = platforms[i];
         if (p.type !== metalType) {
           continue;
         }
-        const dx =
+        const overlapX =
+          Math.min(player.x + player.w, p.x + p.w) - Math.max(player.x, p.x);
+        const overlapY =
+          Math.min(player.y + player.h, p.y + p.h) - Math.max(player.y, p.y);
+
+        if (
+          overlapX >= minOverlap &&
+          Math.abs(player.y + player.h - p.y) <= pad
+        ) {
+          hits.push({
+            platform: p,
+            gravityDir: dirs.DOWN,
+            dist: Math.abs(player.y + player.h - p.y),
+            snapX: player.x,
+            snapY: p.y - player.h,
+          });
+        }
+        if (
+          overlapX >= minOverlap &&
+          Math.abs(player.y - (p.y + p.h)) <= pad
+        ) {
+          hits.push({
+            platform: p,
+            gravityDir: dirs.UP,
+            dist: Math.abs(player.y - (p.y + p.h)),
+            snapX: player.x,
+            snapY: p.y + p.h,
+          });
+        }
+        if (
+          overlapY >= minOverlap &&
+          Math.abs(player.x - (p.x + p.w)) <= pad
+        ) {
+          hits.push({
+            platform: p,
+            gravityDir: dirs.LEFT,
+            dist: Math.abs(player.x - (p.x + p.w)),
+            snapX: p.x + p.w,
+            snapY: player.y,
+          });
+        }
+        if (
+          overlapY >= minOverlap &&
+          Math.abs(player.x + player.w - p.x) <= pad
+        ) {
+          hits.push({
+            platform: p,
+            gravityDir: dirs.RIGHT,
+            dist: Math.abs(player.x + player.w - p.x),
+            snapX: p.x - player.w,
+            snapY: player.y,
+          });
+        }
+      }
+
+      hits.sort((a, b) => a.dist - b.dist);
+      return hits;
+    }
+
+    findNearestMetalFace(player, platforms) {
+      const metalType = MagnetBoots.SURFACE_TYPES
+        ? MagnetBoots.SURFACE_TYPES.METAL
+        : "metal";
+      const dirs = MagnetBoots.GRAVITY_DIRS || {
+        DOWN: "down",
+        UP: "up",
+        LEFT: "left",
+        RIGHT: "right",
+      };
+      const r = this.attachRange;
+      let best = null;
+      let bestDist = Infinity;
+
+      const pcx = player.x + player.w * 0.5;
+      const pcy = player.y + player.h * 0.5;
+
+      for (let i = 0; i < platforms.length; i += 1) {
+        const p = platforms[i];
+        if (p.type !== metalType) {
+          continue;
+        }
+        const cx = Math.max(p.x, Math.min(pcx, p.x + p.w));
+        const cy = Math.max(p.y, Math.min(pcy, p.y + p.h));
+        const edgeDx =
           player.x + player.w < p.x
             ? p.x - (player.x + player.w)
             : player.x > p.x + p.w
             ? player.x - (p.x + p.w)
             : 0;
-        const dy =
+        const edgeDy =
           player.y + player.h < p.y
             ? p.y - (player.y + player.h)
             : player.y > p.y + p.h
             ? player.y - (p.y + p.h)
             : 0;
-        if (Math.hypot(dx, dy) <= r) {
-          return p;
+        const dist = Math.hypot(edgeDx, edgeDy);
+        if (dist <= r && dist < bestDist) {
+          const dx = cx - pcx;
+          const dy = cy - pcy;
+          let gravityDir = dirs.DOWN;
+          if (Math.abs(dx) > Math.abs(dy)) {
+            gravityDir = dx < 0 ? dirs.LEFT : dirs.RIGHT;
+          } else {
+            gravityDir = dy < 0 ? dirs.UP : dirs.DOWN;
+          }
+          bestDist = dist;
+          best = { platform: p, gravityDir, dx, dy, dist };
         }
       }
-      return null;
+      return best;
+    }
+
+    attachToHit(player, hit) {
+      const dirs = MagnetBoots.GRAVITY_DIRS || {
+        DOWN: "down",
+        UP: "up",
+        LEFT: "left",
+        RIGHT: "right",
+      };
+      player.x = hit.snapX;
+      player.y = hit.snapY;
+      player.gravityDir = hit.gravityDir;
+      player.grounded = true;
+      player.magnetConnected = true;
+      player.attachedSurface = hit.platform;
+
+      if (hit.gravityDir === dirs.DOWN || hit.gravityDir === dirs.UP) {
+        player.vy = 0;
+      } else {
+        player.vx = 0;
+      }
     }
 
     update(dt, player, platforms) {
+      const dirs = MagnetBoots.GRAVITY_DIRS || {
+        DOWN: "down",
+        UP: "up",
+        LEFT: "left",
+        RIGHT: "right",
+      };
       if (player) {
         player.magnetActive = this.active;
         if (!this.active) {
           player.magnetConnected = false;
           player.attachedSurface = null;
+          player.gravityDir = dirs.DOWN;
         } else if (platforms) {
-          const nearby = this.isNearMetal(player, platforms);
-          player.magnetConnected = Boolean(nearby);
-          if (nearby) {
-            player.attachedSurface = nearby;
+          const contacts = this.detectMetalSurfaces(player, platforms, 4);
+          if (contacts.length > 0 && player.jumpLockTimer <= 0) {
+            const sameDir = contacts.find(
+              (c) => c.gravityDir === player.gravityDir
+            );
+            this.attachToHit(player, sameDir || contacts[0]);
+          } else {
+            player.magnetConnected = false;
+            player.attachedSurface = null;
+            if (player.jumpLockTimer <= 0) {
+              const nearby = this.findNearestMetalFace(player, platforms);
+              if (nearby && nearby.dist > 0.5) {
+                const len = Math.max(1, Math.hypot(nearby.dx, nearby.dy));
+                player.vx += (nearby.dx / len) * this.pullStrength * dt;
+                player.vy += (nearby.dy / len) * this.pullStrength * dt;
+                player.magnetConnected = true;
+                player.attachedSurface = nearby.platform;
+                player.gravityDir = nearby.gravityDir;
+              } else {
+                player.gravityDir = dirs.DOWN;
+              }
+            }
           }
         }
       }
