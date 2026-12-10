@@ -402,7 +402,7 @@
       ],
       keys: [
         { id: "maze-key-a", x: 638, y: 408, r: 12, collected: false },
-        { id: "maze-key-b", x: 1000, y: 356, r: 12, collected: false },
+        { id: "maze-key-b", x: 1000, y: 356, r: 12, hidden: true, collected: false },
         { id: "maze-key-c", x: 1820, y: 336, r: 12, collected: false },
       ],
       doors: [
@@ -530,7 +530,9 @@
         level = buildLevel1();
         break;
     }
-    return MagnetBoots.HazardSystem.prepareLevel(level);
+    return MagnetBoots.HazardSystem.prepareLevel(
+      MagnetBoots.prepareObjectives(level)
+    );
   }
 
   MagnetBoots.LEVEL_METADATA = LEVEL_METADATA;

@@ -180,6 +180,9 @@
         : global.MagnetBoots.createTestRoom
         ? global.MagnetBoots.createTestRoom()
         : null;
+      this.objectives = global.MagnetBoots.ObjectiveTracker
+        ? new global.MagnetBoots.ObjectiveTracker()
+        : null;
       const spawn = (this.currentLevel && this.currentLevel.spawn) || {
         x: 120,
         y: 628,
@@ -207,6 +210,10 @@
       this.maxHealth = 100;
       this.objectivesSummary = "0 / 1";
       this.hintText = "";
+      if (this.objectives && this.currentLevel) {
+        this.objectives.reset(this.currentLevel);
+        this.objectivesSummary = this.objectives.getProgress(this.currentLevel);
+      }
     }
 
     getState() {
@@ -302,6 +309,9 @@
       } else if (global.MagnetBoots.createTestRoom) {
         this.currentLevel = global.MagnetBoots.createTestRoom();
       }
+      if (this.objectives) {
+        this.objectives.reset(this.currentLevel);
+      }
       const spawn = (this.currentLevel && this.currentLevel.spawn) || {
         x: 120,
         y: 628,
@@ -328,6 +338,9 @@
 
     computeObjectivesSummary() {
       const level = this.currentLevel;
+      if (this.objectives && level) {
+        return this.objectives.getProgress(level);
+      }
       if (level && level.keys && level.keys.length > 0) {
         const found = level.keys.filter((key) => key.collected).length;
         return `${found} / ${level.keys.length} keys`;
@@ -484,51 +497,6 @@
         }
       }
 
-      // Collectibles
-      if (level.collectibles) {
-        const hits = global.MagnetBoots.Collision.findOverlappingEntities(
-          this.player,
-          level.collectibles
-        );
-        for (let i = 0; i < hits.length; i += 1) {
-          hits[i].collected = true;
-          this.score += hits[i].value || 100;
-          if (this.soundEnabled) {
-            this.sound.playConfirm();
-          }
-          this.notify();
-        }
-      }
-
-      if (level.keys) {
-        let keysChanged = false;
-        for (let i = 0; i < level.keys.length; i += 1) {
-          const key = level.keys[i];
-          if (!key.collected && global.MagnetBoots.Collision.circleRectOverlap(key.x, key.y, key.r, this.player)) {
-            key.collected = true;
-            this.score += 200;
-            keysChanged = true;
-            if (this.soundEnabled) {
-              this.sound.playConfirm();
-            }
-          }
-        }
-        if (keysChanged) {
-          const availableKeys = level.keys.filter((key) => key.collected).map((key) => key.id);
-          const unlockReadyDoors = (doors) => {
-            (doors || []).forEach((door) => {
-              if (door.requiresKeys && door.requiresKeys.every((keyId) => availableKeys.indexOf(keyId) !== -1)) {
-                door.locked = false;
-              }
-            });
-          };
-          unlockReadyDoors(level.doors);
-          unlockReadyDoors(level.exitDoor ? [level.exitDoor] : []);
-          this.objectivesSummary = this.computeObjectivesSummary();
-          this.notify();
-        }
-      }
-
       if (
         level.hazards &&
         global.MagnetBoots.HazardSystem.collides(this.player, level.hazards)
@@ -544,46 +512,22 @@
         return;
       }
 
-      // Level targets (simultaneous objectives)
-      if (level.targets && level.targets.length > 0) {
-        let changed = false;
-        for (let i = 0; i < level.targets.length; i += 1) {
-          const tgt = level.targets[i];
-          const requirementsMet =
-            !tgt.requiresTargets ||
-            tgt.requiresTargets.every((requiredId) =>
-              level.targets.some((target) => target.id === requiredId && target.active)
-            );
-          if (
-            !tgt.active &&
-            requirementsMet &&
-            global.MagnetBoots.Collision.circleRectOverlap(tgt.x, tgt.y, tgt.r + 4, this.player)
-          ) {
-            tgt.active = true;
-            this.score += 250;
-            changed = true;
+      if (this.objectives) {
+        const progress = this.objectives.update(level, this.player);
+        if (progress.changed) {
+          progress.collected.forEach((item) => {
+            this.score += item.id ? 200 : item.value || 100;
             if (this.soundEnabled) {
               this.sound.playConfirm();
             }
-          }
-        }
-        if (changed) {
-          if (level.objectives) {
-            const switches = level.targets.filter((target) => target.kind === "switch" && target.active).length;
-            const reactor = level.targets.some((target) => target.kind === "reactor" && target.active) ? 1 : 0;
-            level.objectives.forEach((objective) => {
-              if (objective.id === "switches") {
-                objective.current = switches;
-              } else if (objective.id === "reactor") {
-                objective.current = reactor;
-              }
-            });
-          }
-          const allDone = level.targets.every((t) => t.active);
-          if (allDone && level.exitDoor) {
-            level.exitDoor.locked = false;
-          }
-          this.objectivesSummary = this.computeObjectivesSummary();
+          });
+          progress.activated.forEach(() => {
+            this.score += 250;
+            if (this.soundEnabled) {
+              this.sound.playConfirm();
+            }
+          });
+          this.objectivesSummary = progress.summary;
           this.notify();
         }
       }
@@ -779,7 +723,7 @@
           if (level.keys) {
             for (let i = 0; i < level.keys.length; i += 1) {
               const key = level.keys[i];
-              if (key.collected) {
+              if (key.collected || key.revealed === false) {
                 continue;
               }
               const bob = Math.sin(this.time * 4 + key.x * 0.03) * 3;
