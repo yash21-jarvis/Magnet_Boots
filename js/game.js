@@ -159,6 +159,12 @@
       if (this.testRoom) {
         this.testRoom.showLegend = true;
       }
+      this.player = global.MagnetBoots.Player
+        ? new global.MagnetBoots.Player(120, 628)
+        : null;
+      if (this.player) {
+        this.player.grounded = true;
+      }
     }
 
     getState() {
@@ -265,6 +271,9 @@
       }
       if (this.state === GAME_STATES.PLAYING) {
         this.playPulse += dt * 2.2;
+        if (this.player) {
+          this.player.updateAnimation(dt);
+        }
       }
       for (let i = 0; i < this.particles.length; i += 1) {
         const p = this.particles[i];
@@ -418,6 +427,9 @@
             "METAL (MAGNETIC)",
             true
           );
+        }
+        if (this.player) {
+          this.player.render(ctx);
         }
         ctx.restore();
         return;
