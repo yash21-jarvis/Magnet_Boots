@@ -96,23 +96,24 @@ test("two of three maze keys unlock the vault, while any third key remains optio
   assert.equal(level.objectives[0].required, 2);
   assert.ok(physics.getSolidColliders(level).some((solid) => solid.x === 1200));
 
-  objectives.update(level, actorAt(638, 420));
-  assert.equal(level.keys[0].collected, true);
+  objectives.update(level, actorAt(950, 356));
+  assert.equal(level.keys[1].revealed, true);
+  objectives.update(level, actorAt(1000, 356));
   assert.equal(level.doors[0].locked, false);
   assert.equal(physics.getSolidColliders(level).some((solid) => solid.x === 1200), false);
   assert.equal(level.exitDoor.locked, true);
   assert.equal(objectives.isComplete(level), false);
   assert.equal(objectives.getProgress(level), "1 / 2 keys");
 
-  objectives.update(level, actorAt(950, 356));
-  assert.equal(level.keys[1].revealed, true);
-  objectives.update(level, actorAt(1000, 356));
+  objectives.update(level, { x: 1740, y: 444, w: 32, h: 32, alive: true });
   assert.equal(level.exitDoor.locked, false);
   assert.equal(objectives.isComplete(level), true);
-  assert.equal(level.keys[2].collected, false);
+  assert.equal(level.keys[0].collected, false);
 
   objectives.reset(level);
   objectives.update(level, actorAt(638, 420));
+  assert.equal(level.doors[0].locked, false);
+  assert.equal(level.keys[2].collected, false);
   objectives.update(level, { x: 1740, y: 444, w: 32, h: 32, alive: true });
   assert.equal(level.keys[2].collected, true);
   assert.equal(level.exitDoor.locked, false);

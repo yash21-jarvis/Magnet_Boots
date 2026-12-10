@@ -406,7 +406,7 @@
         { id: "maze-key-c", x: 1774, y: 460, r: 12, collected: false },
       ],
       doors: [
-        { id: "maze-gate", x: 1200, y: 552, w: 42, h: 68, locked: true, requiresKeys: ["maze-key-a"] },
+        { id: "maze-gate", x: 1200, y: 552, w: 42, h: 68, locked: true, requiresKeysCount: 1 },
       ],
       collectibles: [
         { kind: "orb", x: 472, y: 510, r: 10, value: 100 },
