@@ -150,6 +150,15 @@
       }));
       this.time = 0;
       this.playPulse = 0;
+      this.environment = global.MagnetBoots.EnvironmentRenderer
+        ? new global.MagnetBoots.EnvironmentRenderer()
+        : null;
+      this.testRoom = global.MagnetBoots.createTestRoom
+        ? global.MagnetBoots.createTestRoom()
+        : null;
+      if (this.testRoom) {
+        this.testRoom.showLegend = true;
+      }
     }
 
     getState() {
@@ -251,6 +260,9 @@
 
     update(dt) {
       this.time += dt;
+      if (this.environment) {
+        this.environment.update(dt);
+      }
       if (this.state === GAME_STATES.PLAYING) {
         this.playPulse += dt * 2.2;
       }
@@ -364,19 +376,59 @@
     }
 
     render(ctx, width, height) {
-      this.renderBackground(ctx, width, height);
       if (
-        this.state === GAME_STATES.PLAYING ||
-        this.state === GAME_STATES.PAUSED
+        (this.state === GAME_STATES.PLAYING ||
+          this.state === GAME_STATES.PAUSED) &&
+        this.environment &&
+        this.testRoom
       ) {
-        this.renderPlayingPlaceholder(ctx, width, height);
+        const scale = Math.min(
+          width / this.testRoom.width,
+          height / this.testRoom.height
+        );
+        const offsetX = (width - this.testRoom.width * scale) * 0.5;
+        const offsetY = (height - this.testRoom.height * scale) * 0.5;
+
+        this.environment.renderParallaxBackground(
+          ctx,
+          width,
+          height,
+          Math.sin(this.time * 0.25) * 80,
+          0
+        );
+        ctx.save();
+        ctx.translate(offsetX, offsetY);
+        ctx.scale(scale, scale);
+        this.environment.renderDecor(ctx, this.testRoom.decor);
+        for (let i = 0; i < this.testRoom.platforms.length; i += 1) {
+          this.environment.renderPlatform(ctx, this.testRoom.platforms[i]);
+        }
+        if (this.testRoom.showLegend) {
+          this.environment.drawSurfaceBadge(
+            ctx,
+            180,
+            472,
+            "NON-MAGNETIC SURFACE",
+            false
+          );
+          this.environment.drawSurfaceBadge(
+            ctx,
+            520,
+            372,
+            "METAL (MAGNETIC)",
+            true
+          );
+        }
+        ctx.restore();
+        return;
       }
+      this.renderBackground(ctx, width, height);
     }
   }
 
-  global.MagnetBoots = {
+  Object.assign((global.MagnetBoots = global.MagnetBoots || {}), {
     GAME_STATES: GAME_STATES,
     LEVELS: LEVELS,
     GameStateManager: GameStateManager,
-  };
+  });
 })(window);
