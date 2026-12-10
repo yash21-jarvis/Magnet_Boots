@@ -86,6 +86,13 @@
       this.jumpLockTimer = 0;
     }
 
+    /**
+     * Intuitive control mapping across all 4 gravity orientations:
+     * - Floor (down) & Ceiling (up): A / ArrowLeft moves screen-left, D / ArrowRight moves screen-right.
+     *   (Screen-relative horizontal controls stay consistent even when upside down.)
+     * - Walls (left / right): W / ArrowUp climbs up, S / ArrowDown climbs down.
+     * - Jump (Space): always launches perpendicular away from the currently attached surface.
+     */
     applyBasicMovement(dt, input) {
       if (!this.alive) {
         return;
@@ -97,9 +104,19 @@
       const isWall =
         this.gravityDir === GRAVITY_DIRS.LEFT ||
         this.gravityDir === GRAVITY_DIRS.RIGHT;
-      const moveDir = isWall
+      let moveDir = isWall
         ? (input.up ? 1 : 0) - (input.down ? 1 : 0)
         : (input.right ? 1 : 0) - (input.left ? 1 : 0);
+
+      // Smooth corner-assist: if player just transitioned onto a wall while holding A/D,
+      // allow pressing into the wall to continue climbing upward until vertical keys are used.
+      if (isWall && moveDir === 0 && this.grounded && this.magnetConnected) {
+        if (this.gravityDir === GRAVITY_DIRS.RIGHT && input.right) {
+          moveDir = 1;
+        } else if (this.gravityDir === GRAVITY_DIRS.LEFT && input.left) {
+          moveDir = 1;
+        }
+      }
 
       const accel = this.grounded
         ? MOVEMENT_CONFIG.GROUND_ACCEL
@@ -132,7 +149,10 @@
         this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
       }
 
-      if (input.jumpJustPressed) {
+      const wantsJump =
+        input.jumpJustPressed ||
+        (input.upJustPressed && this.gravityDir === GRAVITY_DIRS.DOWN);
+      if (wantsJump) {
         this.jumpBufferTimer = MOVEMENT_CONFIG.JUMP_BUFFER_TIME;
       } else {
         this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);

@@ -261,6 +261,157 @@
       }
     }
 
+    isPositionFree(x, y, w, h, platforms) {
+      for (let i = 0; i < platforms.length; i += 1) {
+        const p = platforms[i];
+        if (x < p.x + p.w && x + w > p.x && y < p.y + p.h && y + h > p.y) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    tryOuterCornerWrap(player, prevSurface, prevDir, platforms) {
+      if (!this.active || !prevSurface || player.jumpLockTimer > 0) {
+        return false;
+      }
+      const metalType = MagnetBoots.SURFACE_TYPES
+        ? MagnetBoots.SURFACE_TYPES.METAL
+        : "metal";
+      if (prevSurface.type !== metalType) {
+        return false;
+      }
+      const dirs = MagnetBoots.GRAVITY_DIRS || {
+        DOWN: "down",
+        UP: "up",
+        LEFT: "left",
+        RIGHT: "right",
+      };
+
+      let candidate = null;
+      const margin = 10;
+
+      if (prevDir === dirs.DOWN && prevSurface.h >= 12) {
+        if (
+          player.x >= prevSurface.x + prevSurface.w - 4 &&
+          player.x <= prevSurface.x + prevSurface.w + margin
+        ) {
+          candidate = {
+            x: prevSurface.x + prevSurface.w,
+            y: Math.min(prevSurface.y + 4, prevSurface.y + prevSurface.h - player.h),
+            gravityDir: dirs.LEFT,
+            vx: 0,
+            vy: Math.max(90, Math.abs(player.vx)),
+          };
+        } else if (
+          player.x + player.w <= prevSurface.x + 4 &&
+          player.x + player.w >= prevSurface.x - margin
+        ) {
+          candidate = {
+            x: prevSurface.x - player.w,
+            y: Math.min(prevSurface.y + 4, prevSurface.y + prevSurface.h - player.h),
+            gravityDir: dirs.RIGHT,
+            vx: 0,
+            vy: Math.max(90, Math.abs(player.vx)),
+          };
+        }
+      } else if (prevDir === dirs.UP && prevSurface.h >= 12) {
+        if (
+          player.x >= prevSurface.x + prevSurface.w - 4 &&
+          player.x <= prevSurface.x + prevSurface.w + margin
+        ) {
+          candidate = {
+            x: prevSurface.x + prevSurface.w,
+            y: Math.max(prevSurface.y, prevSurface.y + prevSurface.h - player.h - 4),
+            gravityDir: dirs.LEFT,
+            vx: 0,
+            vy: -Math.max(90, Math.abs(player.vx)),
+          };
+        } else if (
+          player.x + player.w <= prevSurface.x + 4 &&
+          player.x + player.w >= prevSurface.x - margin
+        ) {
+          candidate = {
+            x: prevSurface.x - player.w,
+            y: Math.max(prevSurface.y, prevSurface.y + prevSurface.h - player.h - 4),
+            gravityDir: dirs.RIGHT,
+            vx: 0,
+            vy: -Math.max(90, Math.abs(player.vx)),
+          };
+        }
+      } else if (prevDir === dirs.RIGHT && prevSurface.w >= 12) {
+        if (
+          player.y + player.h <= prevSurface.y + 4 &&
+          player.y + player.h >= prevSurface.y - margin
+        ) {
+          candidate = {
+            x: Math.min(prevSurface.x + 4, prevSurface.x + prevSurface.w - player.w),
+            y: prevSurface.y - player.h,
+            gravityDir: dirs.DOWN,
+            vx: Math.max(90, Math.abs(player.vy)),
+            vy: 0,
+          };
+        } else if (
+          player.y >= prevSurface.y + prevSurface.h - 4 &&
+          player.y <= prevSurface.y + prevSurface.h + margin
+        ) {
+          candidate = {
+            x: Math.min(prevSurface.x + 4, prevSurface.x + prevSurface.w - player.w),
+            y: prevSurface.y + prevSurface.h,
+            gravityDir: dirs.UP,
+            vx: Math.max(90, Math.abs(player.vy)),
+            vy: 0,
+          };
+        }
+      } else if (prevDir === dirs.LEFT && prevSurface.w >= 12) {
+        if (
+          player.y + player.h <= prevSurface.y + 4 &&
+          player.y + player.h >= prevSurface.y - margin
+        ) {
+          candidate = {
+            x: Math.max(prevSurface.x, prevSurface.x + prevSurface.w - player.w - 4),
+            y: prevSurface.y - player.h,
+            gravityDir: dirs.DOWN,
+            vx: -Math.max(90, Math.abs(player.vy)),
+            vy: 0,
+          };
+        } else if (
+          player.y >= prevSurface.y + prevSurface.h - 4 &&
+          player.y <= prevSurface.y + prevSurface.h + margin
+        ) {
+          candidate = {
+            x: Math.max(prevSurface.x, prevSurface.x + prevSurface.w - player.w - 4),
+            y: prevSurface.y + prevSurface.h,
+            gravityDir: dirs.UP,
+            vx: -Math.max(90, Math.abs(player.vy)),
+            vy: 0,
+          };
+        }
+      }
+
+      if (
+        candidate &&
+        this.isPositionFree(
+          candidate.x,
+          candidate.y,
+          player.w,
+          player.h,
+          platforms
+        )
+      ) {
+        player.x = candidate.x;
+        player.y = candidate.y;
+        player.gravityDir = candidate.gravityDir;
+        player.vx = candidate.vx;
+        player.vy = candidate.vy;
+        player.grounded = true;
+        player.magnetConnected = true;
+        player.attachedSurface = prevSurface;
+        return true;
+      }
+      return false;
+    }
+
     update(dt, player, platforms) {
       const dirs = MagnetBoots.GRAVITY_DIRS || {
         DOWN: "down",

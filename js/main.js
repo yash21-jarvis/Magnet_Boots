@@ -201,9 +201,6 @@
           event.preventDefault();
         }
         game.setInputKey(mapped, true);
-        if (event.code === "KeyW" || event.code === "ArrowUp") {
-          game.setInputKey("jump", true);
-        }
       }
 
       if (event.code === "KeyE" && !event.repeat && game.getState() === GAME_STATES.PLAYING) {
@@ -224,9 +221,6 @@
       const mapped = KEY_MAP[event.code];
       if (mapped) {
         game.setInputKey(mapped, false);
-        if (event.code === "KeyW" || event.code === "ArrowUp") {
-          game.setInputKey("jump", false);
-        }
       }
     });
 

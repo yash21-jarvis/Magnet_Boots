@@ -157,6 +157,7 @@
         right: false,
         up: false,
         down: false,
+        upJustPressed: false,
         jump: false,
         jumpJustPressed: false,
         magnetJustPressed: false,
@@ -308,6 +309,9 @@
       if (action === "jump" && pressed && !this.input.jump) {
         this.input.jumpJustPressed = true;
       }
+      if (action === "up" && pressed && !this.input.up) {
+        this.input.upJustPressed = true;
+      }
       if (action === "magnet" && pressed) {
         this.toggleMagnet();
         return;
@@ -324,9 +328,15 @@
         LEFT: "left",
         RIGHT: "right",
       };
+      const metalType = global.MagnetBoots.SURFACE_TYPES
+        ? global.MagnetBoots.SURFACE_TYPES.METAL
+        : "metal";
+      const magnetOn = this.magnet && this.magnet.active && player.jumpLockTimer <= 0;
+
       player.grounded = false;
 
       // Horizontal movement & resolution
+      const preVx = player.vx;
       player.x += player.vx * this.fixedDt;
       for (let i = 0; i < platforms.length; i += 1) {
         const p = platforms[i];
@@ -340,11 +350,41 @@
             player.x = p.x - player.w;
             if (player.gravityDir === dirs.RIGHT) {
               player.grounded = true;
+            } else if (
+              magnetOn &&
+              p.type === metalType &&
+              (player.gravityDir === dirs.DOWN || player.gravityDir === dirs.UP)
+            ) {
+              // Inner corner transition: floor/ceiling -> right wall
+              const prevDir = player.gravityDir;
+              player.gravityDir = dirs.RIGHT;
+              player.grounded = true;
+              player.magnetConnected = true;
+              player.attachedSurface = p;
+              player.vy =
+                prevDir === dirs.UP
+                  ? Math.max(110, Math.abs(preVx) * 0.7)
+                  : -Math.max(110, Math.abs(preVx) * 0.7);
             }
           } else if (player.vx < 0) {
             player.x = p.x + p.w;
             if (player.gravityDir === dirs.LEFT) {
               player.grounded = true;
+            } else if (
+              magnetOn &&
+              p.type === metalType &&
+              (player.gravityDir === dirs.DOWN || player.gravityDir === dirs.UP)
+            ) {
+              // Inner corner transition: floor/ceiling -> left wall
+              const prevDir = player.gravityDir;
+              player.gravityDir = dirs.LEFT;
+              player.grounded = true;
+              player.magnetConnected = true;
+              player.attachedSurface = p;
+              player.vy =
+                prevDir === dirs.UP
+                  ? Math.max(110, Math.abs(preVx) * 0.7)
+                  : -Math.max(110, Math.abs(preVx) * 0.7);
             }
           }
           player.vx = 0;
@@ -352,6 +392,7 @@
       }
 
       // Vertical movement & resolution
+      const preVy = player.vy;
       player.y += player.vy * this.fixedDt;
       for (let i = 0; i < platforms.length; i += 1) {
         const p = platforms[i];
@@ -365,11 +406,41 @@
             player.y = p.y - player.h;
             if (player.gravityDir === dirs.DOWN) {
               player.grounded = true;
+            } else if (
+              magnetOn &&
+              p.type === metalType &&
+              (player.gravityDir === dirs.LEFT || player.gravityDir === dirs.RIGHT)
+            ) {
+              // Inner corner transition: wall -> floor
+              const prevDir = player.gravityDir;
+              player.gravityDir = dirs.DOWN;
+              player.grounded = true;
+              player.magnetConnected = true;
+              player.attachedSurface = p;
+              player.vx =
+                prevDir === dirs.LEFT
+                  ? Math.max(110, Math.abs(preVy) * 0.7)
+                  : -Math.max(110, Math.abs(preVy) * 0.7);
             }
           } else if (player.vy < 0) {
             player.y = p.y + p.h;
             if (player.gravityDir === dirs.UP) {
               player.grounded = true;
+            } else if (
+              magnetOn &&
+              p.type === metalType &&
+              (player.gravityDir === dirs.LEFT || player.gravityDir === dirs.RIGHT)
+            ) {
+              // Inner corner transition: wall -> ceiling
+              const prevDir = player.gravityDir;
+              player.gravityDir = dirs.UP;
+              player.grounded = true;
+              player.magnetConnected = true;
+              player.attachedSurface = p;
+              player.vx =
+                prevDir === dirs.LEFT
+                  ? Math.max(110, Math.abs(preVy) * 0.7)
+                  : -Math.max(110, Math.abs(preVy) * 0.7);
             }
           }
           player.vy = 0;
@@ -384,11 +455,23 @@
         return;
       }
 
+      const prevSurface = this.player.attachedSurface;
+      const prevDir = this.player.gravityDir;
+      const wasGrounded = this.player.grounded;
+
       this.player.applyBasicMovement(dt, this.input);
       this.resolveBasicPlatforms(this.player, this.testRoom.platforms);
 
       if (this.magnet) {
         const wasConnected = this.player.magnetConnected;
+        if (wasGrounded && !this.player.grounded && prevSurface) {
+          this.magnet.tryOuterCornerWrap(
+            this.player,
+            prevSurface,
+            prevDir,
+            this.testRoom.platforms
+          );
+        }
         this.magnet.update(dt, this.player, this.testRoom.platforms);
         if (wasConnected !== this.player.magnetConnected) {
           this.notify();
@@ -398,6 +481,7 @@
       this.player.updateAnimation(dt);
 
       this.input.jumpJustPressed = false;
+      this.input.upJustPressed = false;
       this.input.magnetJustPressed = false;
     }
 
