@@ -209,8 +209,151 @@
     };
   }
 
+  function buildLevel3() {
+    const S = getSurfaceTypes();
+    return {
+      id: 3,
+      code: "LVL-03",
+      name: "Electric Escape",
+      difficulty: "Hard",
+      timeLimit: 150,
+      width: 2000,
+      height: 720,
+      spawn: { x: 80, y: 588 },
+      exitDoor: { x: 1860, y: 452, w: 46, h: 68, locked: true, isExit: true },
+      checkpoints: [{ x: 1080, y: 572, w: 28, h: 48 }],
+      platforms: [
+        // Bounds
+        { x: 0, y: 0, w: 2000, h: 40, type: S.NORMAL },
+        { x: 0, y: 40, w: 40, h: 680, type: S.NORMAL },
+        { x: 1960, y: 40, w: 40, h: 680, type: S.NORMAL },
+
+        // Start power bay
+        { x: 40, y: 620, w: 276, h: 100, type: S.NORMAL },
+        // Climbable metal pylon to Switch 1
+        { x: 280, y: 240, w: 36, h: 380, type: S.METAL },
+        { x: 280, y: 208, w: 240, h: 32, type: S.METAL },
+
+        // Lower shock bay floor
+        { x: 316, y: 620, w: 240, h: 100, type: S.NORMAL },
+
+        // Moving magnetic platform across generator trench
+        {
+          x: 720,
+          y: 440,
+          baseX: 720,
+          baseY: 440,
+          w: 130,
+          h: 24,
+          type: S.METAL,
+          moving: true,
+          axis: "x",
+          range: 140,
+          speed: 1.5,
+          phase: 0,
+          dx: 0,
+          dy: 0,
+        },
+
+        // Center power substation (Switch 2)
+        { x: 980, y: 620, w: 290, h: 100, type: S.NORMAL },
+
+        // Vertical moving magnetic lift to upper ceiling conduit
+        {
+          x: 1370,
+          y: 380,
+          baseX: 1370,
+          baseY: 380,
+          w: 120,
+          h: 24,
+          type: S.METAL,
+          moving: true,
+          axis: "y",
+          range: 130,
+          speed: 1.6,
+          phase: 0.4,
+          dx: 0,
+          dy: 0,
+        },
+
+        // Upper metal ceiling conduit (Switch 3)
+        { x: 1340, y: 120, w: 400, h: 32, type: S.METAL },
+
+        // Exit platform
+        { x: 1760, y: 520, w: 200, h: 200, type: S.METAL },
+
+        // Trench floor
+        { x: 556, y: 684, w: 424, h: 36, type: S.NORMAL },
+        { x: 1270, y: 684, w: 490, h: 36, type: S.NORMAL },
+      ],
+      hazards: [
+        { kind: "spikes", x: 566, y: 666, w: 404, h: 18 },
+        { kind: "spikes", x: 1280, y: 666, w: 470, h: 18 },
+        {
+          kind: "electricZone",
+          x: 340,
+          y: 540,
+          w: 190,
+          h: 80,
+          period: 3.0,
+          activeDuration: 1.4,
+          phase: 0,
+          active: false,
+        },
+        {
+          kind: "electricZone",
+          x: 1015,
+          y: 540,
+          w: 44,
+          h: 80,
+          period: 2.8,
+          activeDuration: 1.3,
+          phase: 0.2,
+          active: false,
+        },
+        {
+          kind: "electricZone",
+          x: 1190,
+          y: 540,
+          w: 44,
+          h: 80,
+          period: 2.8,
+          activeDuration: 1.3,
+          phase: 1.6,
+          active: false,
+        },
+      ],
+      collectibles: [
+        { kind: "orb", x: 390, y: 174, r: 10, value: 100 },
+        { kind: "orb", x: 785, y: 400, r: 10, value: 100 },
+        { kind: "orb", x: 1550, y: 180, r: 10, value: 100 },
+      ],
+      targets: [
+        { id: "switch_1", kind: "switch", x: 460, y: 190, r: 16, label: "Power Switch 1", active: false },
+        { id: "switch_2", kind: "switch", x: 1125, y: 598, r: 16, label: "Power Switch 2", active: false },
+        { id: "switch_3", kind: "switch", x: 1640, y: 170, r: 16, label: "Power Switch 3", active: false },
+      ],
+      objectives: [
+        { id: "switches", type: "switch", label: "Activate 3 Power Switches", required: 3, current: 0 },
+      ],
+      doors: [],
+      hints: [
+        { x: 40, w: 340, text: "OBJECTIVE: Activate all 3 Power Switches. Watch the timed electric shock zones!" },
+      ],
+      decor: [
+        { kind: "pipe", x: 40, y: 74, w: 1920, h: 16, horizontal: true },
+        { kind: "conduit", x: 640, y: 40, w: 18, h: 644 },
+        { kind: "conduit", x: 1480, y: 40, w: 18, h: 644 },
+        { kind: "machinery", x: 90, y: 516, w: 96, h: 104 },
+        { kind: "machinery", x: 1070, y: 516, w: 96, h: 104 },
+      ],
+    };
+  }
+
   function createLevel(levelId) {
     switch (Number(levelId)) {
+      case 3:
+        return buildLevel3();
       case 2:
         return buildLevel2();
       case 1:

@@ -418,6 +418,28 @@
       const wasConnected = this.player.magnetConnected;
       const prevHint = this.hintText;
 
+      // Update moving platforms before player physics step
+      if (this.currentLevel.platforms) {
+        for (let i = 0; i < this.currentLevel.platforms.length; i += 1) {
+          const p = this.currentLevel.platforms[i];
+          if (!p.moving) {
+            continue;
+          }
+          const prevX = p.x;
+          const prevY = p.y;
+          const offset =
+            Math.sin(this.time * (p.speed || 1.5) + (p.phase || 0)) *
+            (p.range || 100);
+          if (p.axis === "x") {
+            p.x = p.baseX + offset;
+          } else {
+            p.y = p.baseY + offset;
+          }
+          p.dx = p.x - prevX;
+          p.dy = p.y - prevY;
+        }
+      }
+
       if (this.physics) {
         this.physics.stepPlayer(
           dt,
@@ -493,10 +515,17 @@
             } else {
               hz.y = hz.baseY + offset;
             }
+          } else if (hz.kind === "electricZone") {
+            const period = hz.period || 3.0;
+            const cycle = (this.time + (hz.phase || 0)) % period;
+            hz.active = cycle < (hz.activeDuration || 1.4);
+            hz.warning = !hz.active && cycle > period - 0.55;
           }
           const hit =
             hz.kind === "movingOrb"
               ? global.MagnetBoots.Collision.circleRectOverlap(hz.x, hz.y, hz.r, this.player)
+              : hz.kind === "electricZone"
+              ? hz.active && overlap(this.player, hz)
               : overlap(this.player, hz);
           if (hit) {
             this.player.reset(this.player.spawnX, this.player.spawnY);
@@ -673,7 +702,34 @@
       if (level.hazards) {
         for (let i = 0; i < level.hazards.length; i += 1) {
           const hz = level.hazards[i];
-          if (hz.kind === "movingOrb") {
+          if (hz.kind === "electricZone") {
+            ctx.save();
+            if (hz.active) {
+              ctx.fillStyle = "rgba(56, 189, 248, 0.24)";
+              ctx.fillRect(hz.x, hz.y, hz.w, hz.h);
+              ctx.strokeStyle = "#38bdf8";
+              ctx.lineWidth = 2;
+              ctx.strokeRect(hz.x, hz.y, hz.w, hz.h);
+              ctx.strokeStyle = "#e0f2fe";
+              ctx.beginPath();
+              const midY = hz.y + hz.h * 0.5;
+              ctx.moveTo(hz.x, midY);
+              for (let lx = hz.x + 16; lx < hz.x + hz.w; lx += 18) {
+                ctx.lineTo(lx, midY + Math.sin(this.time * 40 + lx) * (hz.h * 0.35));
+              }
+              ctx.lineTo(hz.x + hz.w, midY);
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = hz.warning
+                ? "rgba(250, 204, 21, 0.16)"
+                : "rgba(148, 163, 184, 0.08)";
+              ctx.fillRect(hz.x, hz.y, hz.w, hz.h);
+              ctx.strokeStyle = hz.warning ? "#facc15" : "rgba(148, 163, 184, 0.25)";
+              ctx.setLineDash([5, 5]);
+              ctx.strokeRect(hz.x, hz.y, hz.w, hz.h);
+            }
+            ctx.restore();
+          } else if (hz.kind === "movingOrb") {
             ctx.save();
             ctx.fillStyle = "rgba(251, 113, 133, 0.25)";
             ctx.beginPath();
