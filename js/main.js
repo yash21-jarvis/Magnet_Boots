@@ -1,5 +1,10 @@
-(function () {
+(function (global) {
   "use strict";
+
+  const { GAME_STATES, GameStateManager } = global.MagnetBoots || {};
+  if (!GAME_STATES || !GameStateManager) {
+    throw new Error("MagnetBoots game-state manager failed to load.");
+  }
 
   const canvas = document.getElementById("app-canvas");
   if (!canvas) {
@@ -11,129 +16,199 @@
     throw new Error("2D rendering context is unavailable.");
   }
 
-  const state = {
+  const game = new GameStateManager();
+  const screens = Array.from(document.querySelectorAll("[data-screen]"));
+  const levelGrid = document.getElementById("level-grid");
+  const selectedLevelSummary = document.getElementById("selected-level-summary");
+  const hudSectorLabel = document.getElementById("hud-sector-label");
+
+  const soundButtons = [
+    {
+      btn: document.getElementById("btn-sound-toggle"),
+      label: document.getElementById("sound-toggle-label"),
+    },
+    {
+      btn: document.getElementById("hud-sound-btn"),
+      label: document.getElementById("hud-sound-btn"),
+    },
+    {
+      btn: document.getElementById("pause-sound-btn"),
+      label: document.getElementById("pause-sound-label"),
+    },
+  ];
+
+  const viewport = {
     width: 0,
     height: 0,
     dpr: 1,
-    angle: 0,
     lastTime: 0,
-    fps: 0,
-    frameCount: 0,
-    fpsTimer: 0,
   };
 
   function resizeCanvas() {
-    state.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    state.width = window.innerWidth;
-    state.height = window.innerHeight;
+    viewport.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewport.width = window.innerWidth;
+    viewport.height = window.innerHeight;
 
-    canvas.width = Math.floor(state.width * state.dpr);
-    canvas.height = Math.floor(state.height * state.dpr);
-    ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+    canvas.width = Math.floor(viewport.width * viewport.dpr);
+    canvas.height = Math.floor(viewport.height * viewport.dpr);
+    ctx.setTransform(viewport.dpr, 0, 0, viewport.dpr, 0, 0);
   }
 
-  function update(dt, timestamp) {
-    state.angle += dt * 1.4;
-
-    state.frameCount += 1;
-    state.fpsTimer += dt;
-    if (state.fpsTimer >= 0.5) {
-      state.fps = Math.round(state.frameCount / state.fpsTimer);
-      state.frameCount = 0;
-      state.fpsTimer = 0;
+  function buildLevelCards() {
+    if (!levelGrid) {
+      return;
     }
+    levelGrid.innerHTML = "";
+    const levels = game.getLevels();
 
-    state.elapsed = timestamp * 0.001;
+    for (let i = 0; i < levels.length; i += 1) {
+      const lvl = levels[i];
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "level-card";
+      card.dataset.levelId = String(lvl.id);
+
+      card.innerHTML = `
+        <div class="level-card-top">
+          <span>${lvl.code}</span>
+          <span class="level-diff">${lvl.difficulty}</span>
+        </div>
+        <div class="level-name">${lvl.name}</div>
+        <div class="level-desc">${lvl.summary}</div>
+      `;
+
+      card.addEventListener("click", function () {
+        game.selectLevel(lvl.id);
+      });
+      card.addEventListener("dblclick", function () {
+        game.startGame(lvl.id);
+      });
+
+      levelGrid.appendChild(card);
+    }
   }
 
-  function drawGrid(width, height) {
-    const spacing = 48;
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-
-    for (let x = (width * 0.5) % spacing; x < width; x += spacing) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-    }
-    for (let y = (height * 0.5) % spacing; y < height; y += spacing) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
+  function syncUI(snapshot) {
+    for (let i = 0; i < screens.length; i += 1) {
+      const screen = screens[i];
+      const isMatch = screen.dataset.screen === snapshot.state;
+      screen.classList.toggle("active", isMatch);
     }
 
-    ctx.stroke();
+    const soundText = snapshot.soundEnabled ? "Sound: On" : "Sound: Off";
+    for (let i = 0; i < soundButtons.length; i += 1) {
+      const entry = soundButtons[i];
+      if (entry.label) {
+        entry.label.textContent = soundText;
+      }
+      if (entry.btn) {
+        entry.btn.setAttribute("aria-pressed", String(snapshot.soundEnabled));
+      }
+    }
+
+    if (levelGrid) {
+      const cards = levelGrid.querySelectorAll(".level-card");
+      cards.forEach(function (card) {
+        const id = Number(card.dataset.levelId);
+        card.classList.toggle("selected", id === snapshot.selectedLevel);
+      });
+    }
+
+    const info = snapshot.levelInfo;
+    if (selectedLevelSummary && info) {
+      selectedLevelSummary.textContent = `Selected: ${info.code} ${info.name}`;
+    }
+    if (hudSectorLabel && info) {
+      hudSectorLabel.textContent = `${info.code} // ${info.name.toUpperCase()}`;
+    }
   }
 
-  function render() {
-    const { width, height, angle, fps } = state;
-    const cx = width * 0.5;
-    const cy = height * 0.5;
-    const baseRadius = Math.min(width, height) * 0.14;
-    const pulse = 1 + Math.sin(angle * 2) * 0.08;
+  function handleAction(action) {
+    switch (action) {
+      case "play":
+      case "launchSelected":
+        game.startGame(game.selectedLevel);
+        break;
+      case "levelSelect":
+        game.setState(GAME_STATES.LEVEL_SELECT);
+        break;
+      case "instructions":
+        game.setState(GAME_STATES.INSTRUCTIONS);
+        break;
+      case "credits":
+        game.setState(GAME_STATES.CREDITS);
+        break;
+      case "toggleSound":
+        game.toggleSound();
+        break;
+      case "back":
+        game.goBack();
+        break;
+      case "pause":
+        if (game.getState() === GAME_STATES.PLAYING) {
+          game.setState(GAME_STATES.PAUSED);
+        }
+        break;
+      case "resume":
+        if (game.getState() === GAME_STATES.PAUSED) {
+          game.setState(GAME_STATES.PLAYING);
+        }
+        break;
+      case "menu":
+        game.setState(GAME_STATES.MENU);
+        break;
+      default:
+        break;
+    }
+  }
 
-    // Background
-    ctx.fillStyle = "#0b0f17";
-    ctx.fillRect(0, 0, width, height);
+  function bindEvents() {
+    document.addEventListener("click", function (event) {
+      const trigger = event.target.closest("[data-action]");
+      if (!trigger) {
+        return;
+      }
+      handleAction(trigger.dataset.action);
+    });
 
-    drawGrid(width, height);
+    window.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        const current = game.getState();
+        if (current === GAME_STATES.PLAYING) {
+          game.setState(GAME_STATES.PAUSED);
+        } else if (current !== GAME_STATES.MENU) {
+          game.goBack();
+        }
+      } else if (event.key === "m" || event.key === "M") {
+        game.toggleSound();
+      }
+    });
 
-    // Outer orbital ring
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, baseRadius * 1.45, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Orbiting indicator dot
-    const orbitX = cx + Math.cos(angle) * baseRadius * 1.45;
-    const orbitY = cy + Math.sin(angle) * baseRadius * 1.45;
-    ctx.fillStyle = "#38bdf8";
-    ctx.beginPath();
-    ctx.arc(orbitX, orbitY, 7, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Pulsing center ring
-    ctx.strokeStyle = "#818cf8";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(cx, cy, baseRadius * pulse, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Rotating inner square
-    const boxSize = baseRadius * 0.65;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(-angle * 0.75);
-    ctx.fillStyle = "rgba(129, 140, 248, 0.2)";
-    ctx.strokeStyle = "#a5b4fc";
-    ctx.lineWidth = 2;
-    ctx.fillRect(-boxSize * 0.5, -boxSize * 0.5, boxSize, boxSize);
-    ctx.strokeRect(-boxSize * 0.5, -boxSize * 0.5, boxSize, boxSize);
-    ctx.restore();
-
-    // Status HUD
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "600 14px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
-    ctx.fillText("Canvas Render Loop Active", 20, 30);
-
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-    ctx.fillText(`${width}x${height} @ ${state.dpr}x DPR | ${fps} FPS`, 20, 50);
+    window.addEventListener("resize", resizeCanvas);
   }
 
   function loop(timestamp) {
-    if (!state.lastTime) {
-      state.lastTime = timestamp;
+    if (!viewport.lastTime) {
+      viewport.lastTime = timestamp;
     }
-    const dt = Math.min((timestamp - state.lastTime) / 1000, 0.1);
-    state.lastTime = timestamp;
+    const dt = Math.min((timestamp - viewport.lastTime) / 1000, 0.1);
+    viewport.lastTime = timestamp;
 
-    update(dt, timestamp);
-    render();
+    game.update(dt, timestamp);
+    game.render(ctx, viewport.width, viewport.height, timestamp);
     window.requestAnimationFrame(loop);
   }
 
-  window.addEventListener("resize", resizeCanvas);
+  buildLevelCards();
+  game.subscribe(syncUI);
+  syncUI({
+    state: game.getState(),
+    previousState: null,
+    soundEnabled: game.soundEnabled,
+    selectedLevel: game.selectedLevel,
+    levelInfo: game.getSelectedLevelInfo(),
+  });
+  bindEvents();
   resizeCanvas();
   window.requestAnimationFrame(loop);
-})();
+})(window);

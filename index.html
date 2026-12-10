@@ -3,11 +3,218 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Canvas Project</title>
+  <title>MAGNET BOOTS</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <canvas id="app-canvas" aria-label="Interactive full-window canvas"></canvas>
+  <canvas id="app-canvas" aria-label="Magnet Boots game canvas"></canvas>
+
+  <div id="ui-layer">
+    <!-- MAIN MENU SCREEN -->
+    <section class="screen active" data-screen="menu" aria-label="Main Menu">
+      <div class="menu-shell">
+        <header class="title-block">
+          <div class="polarity-pill">
+            <span class="pole pole-north">N+</span>
+            <span class="pole-divider">POLARITY SHIFT SYSTEM</span>
+            <span class="pole pole-south">S-</span>
+          </div>
+          <h1 class="game-title" data-text="MAGNET BOOTS">MAGNET BOOTS</h1>
+          <p class="game-subtitle">
+            Invert gravity. Lock polarity. Traverse the orbital decks.
+          </p>
+        </header>
+
+        <nav class="menu-nav" aria-label="Main menu actions">
+          <button type="button" class="cyber-btn primary" data-action="play">
+            <span class="btn-tag">01</span>
+            <span class="btn-label">Play Game</span>
+          </button>
+          <button type="button" class="cyber-btn" data-action="levelSelect">
+            <span class="btn-tag">02</span>
+            <span class="btn-label">Level Selection</span>
+          </button>
+          <button type="button" class="cyber-btn" data-action="instructions">
+            <span class="btn-tag">03</span>
+            <span class="btn-label">Instructions</span>
+          </button>
+          <button
+            type="button"
+            class="cyber-btn"
+            id="btn-sound-toggle"
+            data-action="toggleSound"
+            aria-pressed="true"
+          >
+            <span class="btn-tag">04</span>
+            <span class="btn-label" id="sound-toggle-label">Sound: On</span>
+          </button>
+          <button type="button" class="cyber-btn" data-action="credits">
+            <span class="btn-tag">05</span>
+            <span class="btn-label">Credits</span>
+          </button>
+        </nav>
+
+        <section class="credits-inline" aria-label="Credits summary">
+          <div class="credits-inline-header">
+            <span class="section-label">CREDITS</span>
+            <span class="build-tag">BUILD // PHASE 2</span>
+          </div>
+          <p class="credits-inline-text">
+            Created by <strong>Yash</strong> &middot; HTML5 Canvas &amp; Web Audio Engine
+          </p>
+        </section>
+      </div>
+    </section>
+
+    <!-- LEVEL SELECTION SCREEN -->
+    <section class="screen" data-screen="levelSelect" aria-label="Level Selection">
+      <div class="panel-card">
+        <header class="panel-header">
+          <div>
+            <p class="panel-kicker">ORBITAL SECTOR INDEX</p>
+            <h2 class="panel-title">LEVEL SELECTION</h2>
+          </div>
+          <button type="button" class="cyber-btn compact" data-action="back">
+            Back to Menu
+          </button>
+        </header>
+
+        <div id="level-grid" class="level-grid"></div>
+
+        <footer class="panel-footer">
+          <span id="selected-level-summary" class="footer-note">
+            Selected: SEC-01 Docking Bay Alpha
+          </span>
+          <button type="button" class="cyber-btn primary compact" data-action="launchSelected">
+            Launch Sector
+          </button>
+        </footer>
+      </div>
+    </section>
+
+    <!-- INSTRUCTIONS SCREEN -->
+    <section class="screen" data-screen="instructions" aria-label="Instructions">
+      <div class="panel-card">
+        <header class="panel-header">
+          <div>
+            <p class="panel-kicker">FIELD OPERATOR MANUAL</p>
+            <h2 class="panel-title">INSTRUCTIONS</h2>
+          </div>
+          <button type="button" class="cyber-btn compact" data-action="back">
+            Back to Menu
+          </button>
+        </header>
+
+        <div class="instructions-grid">
+          <div class="info-block">
+            <h3>Movement &amp; Controls</h3>
+            <ul class="key-list">
+              <li><kbd>A</kbd> / <kbd>D</kbd> or <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> <span>Move along magnetic surfaces</span></li>
+              <li><kbd>Space</kbd> / <kbd>W</kbd> <span>Pulse jump / detach</span></li>
+              <li><kbd>Shift</kbd> / <kbd>E</kbd> / <kbd>Click</kbd> <span>Invert boot polarity (N+ / S-)</span></li>
+              <li><kbd>Esc</kbd> <span>Pause or return to menu</span></li>
+            </ul>
+          </div>
+
+          <div class="info-block">
+            <h3>Polarity Mechanics</h3>
+            <p class="info-copy">
+              Switch between <strong class="north-text">North (Cyan)</strong> and
+              <strong class="south-text">South (Crimson)</strong> boot charges.
+              Opposite charges <strong>attract</strong> you onto decks and ceilings;
+              matching charges <strong>repel</strong> to launch across chasms.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CREDITS SCREEN -->
+    <section class="screen" data-screen="credits" aria-label="Credits">
+      <div class="panel-card">
+        <header class="panel-header">
+          <div>
+            <p class="panel-kicker">PROJECT TELEMETRY</p>
+            <h2 class="panel-title">CREDITS</h2>
+          </div>
+          <button type="button" class="cyber-btn compact" data-action="back">
+            Back to Menu
+          </button>
+        </header>
+
+        <div class="credits-grid">
+          <div class="info-block">
+            <h3>Design &amp; Direction</h3>
+            <p class="info-copy">Yash &mdash; Magnet Boots Concept, Level Flow &amp; Mechanics</p>
+          </div>
+          <div class="info-block">
+            <h3>Engineering</h3>
+            <p class="info-copy">HTML5 2D Canvas Renderer, State Manager &amp; Synthesized Web Audio</p>
+          </div>
+          <div class="info-block">
+            <h3>Visual Interface</h3>
+            <p class="info-copy">Futuristic HUD &amp; Dual-Polarity Grid Theme</p>
+          </div>
+          <div class="info-block">
+            <h3>Repository</h3>
+            <p class="info-copy">github.com/yash21-jarvis/Magnet_Boots</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLAYING HUD OVERLAY -->
+    <section class="screen hud-screen" data-screen="playing" aria-label="Gameplay HUD">
+      <div class="hud-bar">
+        <div class="hud-badge">
+          <span class="hud-dot"></span>
+          <span id="hud-sector-label">SEC-01 // DOCKING BAY ALPHA</span>
+        </div>
+        <div class="hud-actions">
+          <button
+            type="button"
+            class="cyber-btn compact"
+            id="hud-sound-btn"
+            data-action="toggleSound"
+          >
+            Sound: On
+          </button>
+          <button type="button" class="cyber-btn compact" data-action="pause">
+            Pause (Esc)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAUSED OVERLAY -->
+    <section class="screen" data-screen="paused" aria-label="Pause Menu">
+      <div class="panel-card compact-panel">
+        <p class="panel-kicker">SIMULATION SUSPENDED</p>
+        <h2 class="panel-title">PAUSED</h2>
+        <div class="menu-nav">
+          <button type="button" class="cyber-btn primary" data-action="resume">
+            <span class="btn-tag">01</span>
+            <span class="btn-label">Resume</span>
+          </button>
+          <button
+            type="button"
+            class="cyber-btn"
+            id="pause-sound-btn"
+            data-action="toggleSound"
+          >
+            <span class="btn-tag">02</span>
+            <span class="btn-label" id="pause-sound-label">Sound: On</span>
+          </button>
+          <button type="button" class="cyber-btn" data-action="menu">
+            <span class="btn-tag">03</span>
+            <span class="btn-label">Main Menu</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/game.js" defer></script>
   <script src="js/main.js" defer></script>
 </body>
 </html>

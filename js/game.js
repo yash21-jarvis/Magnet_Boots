@@ -1,0 +1,382 @@
+(function (global) {
+  "use strict";
+
+  const GAME_STATES = Object.freeze({
+    MENU: "menu",
+    LEVEL_SELECT: "levelSelect",
+    INSTRUCTIONS: "instructions",
+    CREDITS: "credits",
+    PLAYING: "playing",
+    PAUSED: "paused",
+  });
+
+  const LEVELS = Object.freeze([
+    {
+      id: 1,
+      code: "SEC-01",
+      name: "Docking Bay Alpha",
+      difficulty: "Standard",
+      summary: "Calibrate polarity boots across low-gravity cargo decks.",
+    },
+    {
+      id: 2,
+      code: "SEC-02",
+      name: "Polarity Shaft",
+      difficulty: "Standard",
+      summary: "Chain ceiling and floor reversals through vertical vents.",
+    },
+    {
+      id: 3,
+      code: "SEC-03",
+      name: "Mag-Rail Conduit",
+      difficulty: "Elevated",
+      summary: "Ride energized tracks while avoiding charged barriers.",
+    },
+    {
+      id: 4,
+      code: "SEC-04",
+      name: "Flux Reactor",
+      difficulty: "Hard",
+      summary: "Navigate alternating magnetic coils under timed surges.",
+    },
+    {
+      id: 5,
+      code: "SEC-05",
+      name: "Zero-G Core",
+      difficulty: "Extreme",
+      summary: "Master continuous polarity switching in the central core.",
+    },
+  ]);
+
+  const SOUND_STORAGE_KEY = "magnet_boots_sound_enabled";
+
+  function readSavedSoundPreference() {
+    try {
+      const raw = global.localStorage.getItem(SOUND_STORAGE_KEY);
+      if (raw === null) {
+        return true;
+      }
+      return raw === "true";
+    } catch (_err) {
+      return true;
+    }
+  }
+
+  function saveSoundPreference(enabled) {
+    try {
+      global.localStorage.setItem(SOUND_STORAGE_KEY, String(enabled));
+    } catch (_err) {
+      // Ignore storage failures under restricted file:// contexts.
+    }
+  }
+
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+    }
+
+    ensureContext() {
+      if (this.ctx) {
+        if (this.ctx.state === "suspended") {
+          this.ctx.resume().catch(function () {});
+        }
+        return this.ctx;
+      }
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (!AudioCtx) {
+        return null;
+      }
+      this.ctx = new AudioCtx();
+      return this.ctx;
+    }
+
+    playTone(frequency, duration, type, gainValue) {
+      const ctx = this.ensureContext();
+      if (!ctx) {
+        return;
+      }
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(frequency, now);
+      osc.frequency.exponentialRampToValueAtTime(
+        Math.max(40, frequency * 1.18),
+        now + duration
+      );
+
+      gain.gain.setValueAtTime(gainValue || 0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    playClick() {
+      this.playTone(520, 0.08, "triangle", 0.06);
+    }
+
+    playConfirm() {
+      if (!this.ensureContext()) {
+        return;
+      }
+      this.playTone(440, 0.09, "sine", 0.06);
+      global.setTimeout(() => this.playTone(660, 0.12, "triangle", 0.05), 55);
+    }
+
+    playBack() {
+      this.playTone(340, 0.08, "sine", 0.05);
+    }
+  }
+
+  class GameStateManager {
+    constructor() {
+      this.state = GAME_STATES.MENU;
+      this.previousState = null;
+      this.soundEnabled = readSavedSoundPreference();
+      this.selectedLevel = 1;
+      this.listeners = new Set();
+      this.sound = new SoundEngine();
+
+      this.particles = Array.from({ length: 42 }, (_, idx) => ({
+        x: (idx * 73) % 1000 / 1000,
+        y: (idx * 137) % 1000 / 1000,
+        speed: 0.015 + (idx % 7) * 0.004,
+        radius: 1.2 + (idx % 3) * 0.9,
+        polarity: idx % 2 === 0 ? 1 : -1,
+      }));
+      this.time = 0;
+      this.playPulse = 0;
+    }
+
+    getState() {
+      return this.state;
+    }
+
+    getLevels() {
+      return LEVELS;
+    }
+
+    getSelectedLevelInfo() {
+      return (
+        LEVELS.find((lvl) => lvl.id === this.selectedLevel) || LEVELS[0]
+      );
+    }
+
+    subscribe(listener) {
+      if (typeof listener === "function") {
+        this.listeners.add(listener);
+      }
+      return () => {
+        this.listeners.delete(listener);
+      };
+    }
+
+    notify() {
+      const snapshot = {
+        state: this.state,
+        previousState: this.previousState,
+        soundEnabled: this.soundEnabled,
+        selectedLevel: this.selectedLevel,
+        levelInfo: this.getSelectedLevelInfo(),
+      };
+      this.listeners.forEach((listener) => listener(snapshot));
+    }
+
+    setState(nextState) {
+      const validStates = Object.values(GAME_STATES);
+      if (!validStates.includes(nextState)) {
+        throw new Error(`Invalid game state: ${nextState}`);
+      }
+      if (this.state === nextState) {
+        return;
+      }
+      this.previousState = this.state;
+      this.state = nextState;
+
+      if (this.soundEnabled) {
+        if (nextState === GAME_STATES.PLAYING) {
+          this.sound.playConfirm();
+        } else if (nextState === GAME_STATES.MENU) {
+          this.sound.playBack();
+        } else {
+          this.sound.playClick();
+        }
+      }
+
+      this.notify();
+    }
+
+    selectLevel(levelId) {
+      const target = LEVELS.find((lvl) => lvl.id === levelId);
+      if (!target) {
+        return;
+      }
+      this.selectedLevel = target.id;
+      if (this.soundEnabled) {
+        this.sound.playClick();
+      }
+      this.notify();
+    }
+
+    startGame(levelId) {
+      if (typeof levelId === "number") {
+        this.selectLevel(levelId);
+      }
+      this.setState(GAME_STATES.PLAYING);
+    }
+
+    toggleSound() {
+      this.soundEnabled = !this.soundEnabled;
+      saveSoundPreference(this.soundEnabled);
+      if (this.soundEnabled) {
+        this.sound.playConfirm();
+      }
+      this.notify();
+      return this.soundEnabled;
+    }
+
+    goBack() {
+      if (this.state === GAME_STATES.PAUSED) {
+        this.setState(GAME_STATES.PLAYING);
+        return;
+      }
+      if (this.state !== GAME_STATES.MENU) {
+        this.setState(GAME_STATES.MENU);
+      }
+    }
+
+    update(dt) {
+      this.time += dt;
+      if (this.state === GAME_STATES.PLAYING) {
+        this.playPulse += dt * 2.2;
+      }
+      for (let i = 0; i < this.particles.length; i += 1) {
+        const p = this.particles[i];
+        p.y -= p.speed * dt * (p.polarity > 0 ? 1 : -0.7);
+        if (p.y < -0.02) {
+          p.y = 1.02;
+        } else if (p.y > 1.02) {
+          p.y = -0.02;
+        }
+      }
+    }
+
+    renderBackground(ctx, width, height) {
+      const bgGrad = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.42,
+        Math.min(width, height) * 0.08,
+        width * 0.5,
+        height * 0.5,
+        Math.max(width, height) * 0.78
+      );
+      bgGrad.addColorStop(0, "#10213a");
+      bgGrad.addColorStop(0.55, "#09111f");
+      bgGrad.addColorStop(1, "#04070e");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Perspective cyber grid
+      const spacing = 52;
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.08)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const offsetX = (width * 0.5) % spacing;
+      const offsetY = (height * 0.5) % spacing;
+      for (let x = offsetX; x < width; x += spacing) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+      }
+      for (let y = offsetY; y < height; y += spacing) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+      }
+      ctx.stroke();
+
+      // Magnetic field arcs behind menu
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+      const baseR = Math.min(width, height) * 0.24;
+      for (let ring = 0; ring < 3; ring += 1) {
+        const radius = baseR * (0.9 + ring * 0.34);
+        const start = this.time * (0.35 - ring * 0.1) + ring * 1.4;
+        ctx.strokeStyle =
+          ring % 2 === 0
+            ? "rgba(34, 211, 238, 0.16)"
+            : "rgba(244, 63, 94, 0.14)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, start, start + Math.PI * 1.15);
+        ctx.stroke();
+      }
+
+      // Polarity particles (cyan = north, crimson = south)
+      for (let i = 0; i < this.particles.length; i += 1) {
+        const p = this.particles[i];
+        const px = p.x * width;
+        const py = p.y * height;
+        ctx.fillStyle =
+          p.polarity > 0
+            ? "rgba(56, 189, 248, 0.55)"
+            : "rgba(251, 113, 133, 0.5)";
+        ctx.beginPath();
+        ctx.arc(px, py, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    renderPlayingPlaceholder(ctx, width, height) {
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+      const level = this.getSelectedLevelInfo();
+      const pulse = 1 + Math.sin(this.playPulse) * 0.07;
+
+      // Magnetic floor & ceiling plates preview
+      ctx.fillStyle = "rgba(34, 211, 238, 0.12)";
+      ctx.fillRect(width * 0.12, height * 0.2, width * 0.76, 8);
+      ctx.fillStyle = "rgba(251, 113, 133, 0.14)";
+      ctx.fillRect(width * 0.12, height * 0.8, width * 0.76, 8);
+
+      // Center core beacon
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 46 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.textAlign = "center";
+      ctx.font = "700 20px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(`${level.code} // ${level.name.toUpperCase()}`, cx, cy - 8);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+      ctx.fillText(
+        "Gameplay simulation stage ready for Phase 3+",
+        cx,
+        cy + 20
+      );
+      ctx.textAlign = "left";
+    }
+
+    render(ctx, width, height) {
+      this.renderBackground(ctx, width, height);
+      if (
+        this.state === GAME_STATES.PLAYING ||
+        this.state === GAME_STATES.PAUSED
+      ) {
+        this.renderPlayingPlaceholder(ctx, width, height);
+      }
+    }
+  }
+
+  global.MagnetBoots = {
+    GAME_STATES: GAME_STATES,
+    LEVELS: LEVELS,
+    GameStateManager: GameStateManager,
+  };
+})(window);
