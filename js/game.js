@@ -328,6 +328,10 @@
 
     computeObjectivesSummary() {
       const level = this.currentLevel;
+      if (level && level.keys && level.keys.length > 0) {
+        const found = level.keys.filter((key) => key.collected).length;
+        return `${found} / ${level.keys.length} keys`;
+      }
       if (!level || !level.targets || level.targets.length === 0) {
         return level && level.exitDoor && !level.exitDoor.locked ? "0 / 1" : "0 / 1";
       }
@@ -500,6 +504,35 @@
           if (this.soundEnabled) {
             this.sound.playConfirm();
           }
+          this.notify();
+        }
+      }
+
+      if (level.keys) {
+        let keysChanged = false;
+        for (let i = 0; i < level.keys.length; i += 1) {
+          const key = level.keys[i];
+          if (!key.collected && global.MagnetBoots.Collision.circleRectOverlap(key.x, key.y, key.r, this.player)) {
+            key.collected = true;
+            this.score += 200;
+            keysChanged = true;
+            if (this.soundEnabled) {
+              this.sound.playConfirm();
+            }
+          }
+        }
+        if (keysChanged) {
+          const availableKeys = level.keys.filter((key) => key.collected).map((key) => key.id);
+          const unlockReadyDoors = (doors) => {
+            (doors || []).forEach((door) => {
+              if (door.requiresKeys && door.requiresKeys.every((keyId) => availableKeys.indexOf(keyId) !== -1)) {
+                door.locked = false;
+              }
+            });
+          };
+          unlockReadyDoors(level.doors);
+          unlockReadyDoors(level.exitDoor ? [level.exitDoor] : []);
+          this.objectivesSummary = this.computeObjectivesSummary();
           this.notify();
         }
       }
@@ -698,6 +731,26 @@
       ctx.restore();
     }
 
+    renderDoors(ctx, doors) {
+      if (!doors) {
+        return;
+      }
+      for (let i = 0; i < doors.length; i += 1) {
+        const door = doors[i];
+        ctx.save();
+        ctx.fillStyle = door.locked ? "#334155" : "#064e3b";
+        ctx.fillRect(door.x, door.y, door.w, door.h);
+        ctx.strokeStyle = door.locked ? "#f59e0b" : "#34d399";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(door.x + 1.5, door.y + 1.5, door.w - 3, door.h - 3);
+        ctx.fillStyle = door.locked ? "#fbbf24" : "#6ee7b7";
+        ctx.font = "700 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(door.locked ? "LOCKED" : "OPEN", door.x + door.w * 0.5, door.y - 6);
+        ctx.restore();
+      }
+    }
+
     renderBasicCollectiblesAndHazards(ctx, level) {
       if (level.hazards) {
         for (let i = 0; i < level.hazards.length; i += 1) {
@@ -785,6 +838,29 @@
           if (c.collected) {
             continue;
           }
+
+          if (level.keys) {
+            for (let i = 0; i < level.keys.length; i += 1) {
+              const key = level.keys[i];
+              if (key.collected) {
+                continue;
+              }
+              const bob = Math.sin(this.time * 4 + key.x * 0.03) * 3;
+              ctx.save();
+              ctx.translate(key.x, key.y + bob);
+              ctx.strokeStyle = "#facc15";
+              ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.arc(-4, 0, 6, 0, Math.PI * 2);
+              ctx.moveTo(2, 0);
+              ctx.lineTo(13, 0);
+              ctx.lineTo(13, 5);
+              ctx.moveTo(8, 0);
+              ctx.lineTo(8, 4);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
           const bob = Math.sin(this.time * 4 + c.x * 0.05) * 3;
           ctx.save();
           ctx.fillStyle = "rgba(250, 204, 21, 0.22)";
@@ -851,6 +927,7 @@
           this.environment.renderPlatform(ctx, level.platforms[i]);
         }
         this.renderExitDoor(ctx, level.exitDoor);
+        this.renderDoors(ctx, level.doors);
         this.renderBasicCollectiblesAndHazards(ctx, level);
         if (this.player) {
           this.player.render(ctx);

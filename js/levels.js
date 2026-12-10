@@ -350,8 +350,91 @@
     };
   }
 
+  function buildLevel4() {
+    const S = getSurfaceTypes();
+    return {
+      id: 4,
+      code: "LVL-04",
+      name: "Magnetic Maze",
+      difficulty: "Very Hard",
+      timeLimit: 180,
+      width: 2400,
+      height: 720,
+      spawn: { x: 82, y: 588 },
+      exitDoor: {
+        id: "vault",
+        x: 2290,
+        y: 452,
+        w: 46,
+        h: 68,
+        locked: true,
+        isExit: true,
+        requiresKeys: ["maze-key-a", "maze-key-b", "maze-key-c"],
+      },
+      checkpoints: [{ x: 1170, y: 472, w: 28, h: 48 }],
+      platforms: [
+        { x: 0, y: 0, w: 2400, h: 40, type: S.NORMAL },
+        { x: 0, y: 40, w: 40, h: 680, type: S.NORMAL },
+        { x: 2360, y: 40, w: 40, h: 680, type: S.NORMAL },
+        { x: 40, y: 620, w: 320, h: 100, type: S.NORMAL },
+        { x: 420, y: 548, w: 112, h: 24, type: S.METAL },
+        { x: 584, y: 456, w: 110, h: 24, type: S.NORMAL },
+        { x: 748, y: 340, w: 40, h: 280, type: S.METAL },
+        { x: 748, y: 304, w: 432, h: 36, type: S.METAL },
+        { x: 1144, y: 340, w: 36, h: 280, type: S.METAL },
+        { x: 1180, y: 620, w: 200, h: 100, type: S.NORMAL },
+        { x: 1380, y: 540, w: 112, h: 24, type: S.METAL, disappearing: true, disappearAfter: 1.8, reappearAfter: 2.4 },
+        { x: 1540, y: 440, w: 112, h: 24, type: S.NORMAL },
+        { x: 1700, y: 320, w: 40, h: 300, type: S.METAL },
+        { x: 1700, y: 284, w: 324, h: 36, type: S.METAL },
+        { x: 1988, y: 320, w: 36, h: 300, type: S.METAL },
+        { x: 2024, y: 520, w: 336, h: 200, type: S.METAL },
+        { x: 360, y: 684, w: 820, h: 36, type: S.NORMAL },
+        { x: 1380, y: 684, w: 644, h: 36, type: S.NORMAL },
+      ],
+      hazards: [
+        { kind: "spikes", x: 380, y: 666, w: 780, h: 18 },
+        { kind: "spikes", x: 1400, y: 666, w: 600, h: 18 },
+        { kind: "movingOrb", x: 638, y: 360, baseX: 638, baseY: 360, r: 15, axis: "y", range: 95, speed: 2.1, phase: 0.3 },
+        { kind: "electricZone", x: 1215, y: 540, w: 120, h: 80, period: 3.2, activeDuration: 1.35, phase: 0.6, active: false },
+        { kind: "movingOrb", x: 1830, y: 390, baseX: 1830, baseY: 390, r: 15, axis: "x", range: 115, speed: 1.8, phase: 1.2 },
+      ],
+      keys: [
+        { id: "maze-key-a", x: 638, y: 408, r: 12, collected: false },
+        { id: "maze-key-b", x: 1000, y: 356, r: 12, collected: false },
+        { id: "maze-key-c", x: 1820, y: 336, r: 12, collected: false },
+      ],
+      doors: [
+        { id: "maze-gate", x: 1200, y: 452, w: 42, h: 68, locked: true, requiresKeys: ["maze-key-a"] },
+      ],
+      collectibles: [
+        { kind: "orb", x: 472, y: 510, r: 10, value: 100 },
+        { kind: "orb", x: 1030, y: 268, r: 10, value: 100 },
+        { kind: "orb", x: 1600, y: 404, r: 10, value: 100 },
+      ],
+      targets: [],
+      objectives: [
+        { id: "keys", type: "key", label: "Find all 3 vault keys", required: 3, current: 0 },
+      ],
+      hints: [
+        { x: 40, w: 650, text: "MAZE: Follow the floor route, then climb the metal wall to reach the ceiling." },
+        { x: 700, w: 620, text: "MAZE: Find the hidden keys along floor, ceiling, and wall routes. The vault stays locked." },
+        { x: 1320, w: 1040, text: "MAZE: Platforms can vanish beneath you. Collect every key to open the final vault." },
+      ],
+      decor: [
+        { kind: "pipe", x: 40, y: 76, w: 2320, h: 16, horizontal: true },
+        { kind: "conduit", x: 700, y: 40, w: 18, h: 644 },
+        { kind: "conduit", x: 1640, y: 40, w: 18, h: 644 },
+        { kind: "machinery", x: 100, y: 516, w: 96, h: 104 },
+        { kind: "machinery", x: 2110, y: 416, w: 96, h: 104 },
+      ],
+    };
+  }
+
   function createLevel(levelId) {
     switch (Number(levelId)) {
+      case 4:
+        return buildLevel4();
       case 3:
         return buildLevel3();
       case 2:
@@ -364,4 +447,5 @@
 
   MagnetBoots.LEVEL_METADATA = LEVEL_METADATA;
   MagnetBoots.createLevel = createLevel;
+  MagnetBoots.buildLevel4 = buildLevel4;
 })(window);
