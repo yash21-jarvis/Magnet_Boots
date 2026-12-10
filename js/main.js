@@ -197,7 +197,10 @@
         game.setInputKey(mapped, true);
       }
 
-      if (event.code === "KeyE" && !event.repeat && game.getState() === GAME_STATES.PLAYING) {
+      if (event.code === "F1") {
+        event.preventDefault();
+        game.toggleDebug();
+      } else if (event.code === "KeyE" && !event.repeat && game.getState() === GAME_STATES.PLAYING) {
         game.toggleMagnet();
       } else if (
         event.code === "KeyR" &&

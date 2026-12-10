@@ -180,6 +180,9 @@
       this.magnet = global.MagnetBoots.MagnetSystem
         ? new global.MagnetBoots.MagnetSystem()
         : null;
+      this.physics = global.MagnetBoots.PhysicsWorld
+        ? new global.MagnetBoots.PhysicsWorld()
+        : null;
 
       this.score = 0;
       this.timeRemaining = 120;
@@ -354,161 +357,33 @@
       }
     }
 
-    resolveBasicPlatforms(player, platforms) {
-      const dirs = global.MagnetBoots.GRAVITY_DIRS || {
-        DOWN: "down",
-        UP: "up",
-        LEFT: "left",
-        RIGHT: "right",
-      };
-      const metalType = global.MagnetBoots.SURFACE_TYPES
-        ? global.MagnetBoots.SURFACE_TYPES.METAL
-        : "metal";
-      const magnetOn = this.magnet && this.magnet.active && player.jumpLockTimer <= 0;
-
-      player.grounded = false;
-
-      // Horizontal movement & resolution
-      const preVx = player.vx;
-      player.x += player.vx * this.fixedDt;
-      for (let i = 0; i < platforms.length; i += 1) {
-        const p = platforms[i];
-        if (
-          player.x < p.x + p.w &&
-          player.x + player.w > p.x &&
-          player.y < p.y + p.h &&
-          player.y + player.h > p.y
-        ) {
-          if (player.vx > 0) {
-            player.x = p.x - player.w;
-            if (player.gravityDir === dirs.RIGHT) {
-              player.grounded = true;
-            } else if (
-              magnetOn &&
-              p.type === metalType &&
-              (player.gravityDir === dirs.DOWN || player.gravityDir === dirs.UP)
-            ) {
-              // Inner corner transition: floor/ceiling -> right wall
-              const prevDir = player.gravityDir;
-              player.gravityDir = dirs.RIGHT;
-              player.grounded = true;
-              player.magnetConnected = true;
-              player.attachedSurface = p;
-              player.vy =
-                prevDir === dirs.UP
-                  ? Math.max(110, Math.abs(preVx) * 0.7)
-                  : -Math.max(110, Math.abs(preVx) * 0.7);
-            }
-          } else if (player.vx < 0) {
-            player.x = p.x + p.w;
-            if (player.gravityDir === dirs.LEFT) {
-              player.grounded = true;
-            } else if (
-              magnetOn &&
-              p.type === metalType &&
-              (player.gravityDir === dirs.DOWN || player.gravityDir === dirs.UP)
-            ) {
-              // Inner corner transition: floor/ceiling -> left wall
-              const prevDir = player.gravityDir;
-              player.gravityDir = dirs.LEFT;
-              player.grounded = true;
-              player.magnetConnected = true;
-              player.attachedSurface = p;
-              player.vy =
-                prevDir === dirs.UP
-                  ? Math.max(110, Math.abs(preVx) * 0.7)
-                  : -Math.max(110, Math.abs(preVx) * 0.7);
-            }
-          }
-          player.vx = 0;
-        }
+    toggleDebug() {
+      if (!this.physics) {
+        return false;
       }
-
-      // Vertical movement & resolution
-      const preVy = player.vy;
-      player.y += player.vy * this.fixedDt;
-      for (let i = 0; i < platforms.length; i += 1) {
-        const p = platforms[i];
-        if (
-          player.x < p.x + p.w &&
-          player.x + player.w > p.x &&
-          player.y < p.y + p.h &&
-          player.y + player.h > p.y
-        ) {
-          if (player.vy >= 0) {
-            player.y = p.y - player.h;
-            if (player.gravityDir === dirs.DOWN) {
-              player.grounded = true;
-            } else if (
-              magnetOn &&
-              p.type === metalType &&
-              (player.gravityDir === dirs.LEFT || player.gravityDir === dirs.RIGHT)
-            ) {
-              // Inner corner transition: wall -> floor
-              const prevDir = player.gravityDir;
-              player.gravityDir = dirs.DOWN;
-              player.grounded = true;
-              player.magnetConnected = true;
-              player.attachedSurface = p;
-              player.vx =
-                prevDir === dirs.LEFT
-                  ? Math.max(110, Math.abs(preVy) * 0.7)
-                  : -Math.max(110, Math.abs(preVy) * 0.7);
-            }
-          } else if (player.vy < 0) {
-            player.y = p.y + p.h;
-            if (player.gravityDir === dirs.UP) {
-              player.grounded = true;
-            } else if (
-              magnetOn &&
-              p.type === metalType &&
-              (player.gravityDir === dirs.LEFT || player.gravityDir === dirs.RIGHT)
-            ) {
-              // Inner corner transition: wall -> ceiling
-              const prevDir = player.gravityDir;
-              player.gravityDir = dirs.UP;
-              player.grounded = true;
-              player.magnetConnected = true;
-              player.attachedSurface = p;
-              player.vx =
-                prevDir === dirs.LEFT
-                  ? Math.max(110, Math.abs(preVy) * 0.7)
-                  : -Math.max(110, Math.abs(preVy) * 0.7);
-            }
-          }
-          player.vy = 0;
-        }
-      }
+      return this.physics.toggleDebug();
     }
 
     fixedUpdate(dt) {
       if (this.state !== GAME_STATES.PLAYING || !this.player || !this.testRoom) {
         this.input.jumpJustPressed = false;
+        this.input.upJustPressed = false;
         this.input.magnetJustPressed = false;
         return;
       }
 
-      const prevSurface = this.player.attachedSurface;
-      const prevDir = this.player.gravityDir;
-      const wasGrounded = this.player.grounded;
-
-      this.player.applyBasicMovement(dt, this.input);
-      this.resolveBasicPlatforms(this.player, this.testRoom.platforms);
-
-      if (this.magnet) {
-        const wasConnected = this.player.magnetConnected;
-        if (wasGrounded && !this.player.grounded && prevSurface) {
-          this.magnet.tryOuterCornerWrap(
-            this.player,
-            prevSurface,
-            prevDir,
-            this.testRoom.platforms
-          );
-        }
-        this.magnet.update(dt, this.player, this.testRoom.platforms);
-        if (wasConnected !== this.player.magnetConnected) {
-          this.notify();
-        }
+      const wasConnected = this.player.magnetConnected;
+      if (this.physics) {
+        this.physics.stepPlayer(
+          dt,
+          this.player,
+          this.input,
+          this.magnet,
+          this.testRoom
+        );
+      }
+      if (wasConnected !== this.player.magnetConnected) {
+        this.notify();
       }
 
       this.player.updateAnimation(dt);
@@ -607,40 +482,6 @@
       }
     }
 
-    renderPlayingPlaceholder(ctx, width, height) {
-      const cx = width * 0.5;
-      const cy = height * 0.5;
-      const level = this.getSelectedLevelInfo();
-      const pulse = 1 + Math.sin(this.playPulse) * 0.07;
-
-      // Magnetic floor & ceiling plates preview
-      ctx.fillStyle = "rgba(34, 211, 238, 0.12)";
-      ctx.fillRect(width * 0.12, height * 0.2, width * 0.76, 8);
-      ctx.fillStyle = "rgba(251, 113, 133, 0.14)";
-      ctx.fillRect(width * 0.12, height * 0.8, width * 0.76, 8);
-
-      // Center core beacon
-      ctx.strokeStyle = "#22d3ee";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 46 * pulse, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.fillStyle = "#e2e8f0";
-      ctx.textAlign = "center";
-      ctx.font = "700 20px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(`${level.code} // ${level.name.toUpperCase()}`, cx, cy - 8);
-
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = "14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-      ctx.fillText(
-        "Gameplay simulation stage ready for Phase 3+",
-        cx,
-        cy + 20
-      );
-      ctx.textAlign = "left";
-    }
-
     render(ctx, width, height) {
       if (
         (this.state === GAME_STATES.PLAYING ||
@@ -690,6 +531,9 @@
         }
         if (this.magnet && this.player) {
           this.magnet.renderEffects(ctx, this.player);
+        }
+        if (this.physics && this.player) {
+          this.physics.renderDebugOverlay(ctx, this.player, this.testRoom);
         }
         ctx.restore();
         return;
