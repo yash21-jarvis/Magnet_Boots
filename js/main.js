@@ -159,6 +159,13 @@
       case "restart":
         game.restartLevel();
         break;
+      case "nextLevel":
+        if (game.selectedLevel < game.getLevels().length) {
+          game.startGame(game.selectedLevel + 1);
+        } else {
+          game.setState(GAME_STATES.MENU);
+        }
+        break;
       case "menu":
         game.setState(GAME_STATES.MENU);
         break;

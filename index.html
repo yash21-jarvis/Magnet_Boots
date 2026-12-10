@@ -264,6 +264,29 @@
         </div>
       </div>
     </section>
+
+    <!-- LEVEL COMPLETED OVERLAY -->
+    <section class="screen" data-screen="level-completed" aria-label="Level Completed">
+      <div class="panel-card compact-panel">
+        <p class="panel-kicker">SECTOR CLEARED</p>
+        <h2 class="panel-title">LEVEL COMPLETE</h2>
+        <p class="info-copy" id="complete-summary-text">Score: 0</p>
+        <div class="menu-nav" style="margin-top: 18px;">
+          <button type="button" class="cyber-btn primary" data-action="nextLevel" id="btn-next-level">
+            <span class="btn-tag">01</span>
+            <span class="btn-label">Next Sector</span>
+          </button>
+          <button type="button" class="cyber-btn" data-action="restart">
+            <span class="btn-tag">02</span>
+            <span class="btn-label">Replay Sector</span>
+          </button>
+          <button type="button" class="cyber-btn" data-action="menu">
+            <span class="btn-tag">03</span>
+            <span class="btn-label">Main Menu</span>
+          </button>
+        </div>
+      </div>
+    </section>
   </div>
 
   <script src="js/environment.js" defer></script>
@@ -271,6 +294,7 @@
   <script src="js/player.js" defer></script>
   <script src="js/magnet.js" defer></script>
   <script src="js/physics.js" defer></script>
+  <script src="js/levels.js" defer></script>
   <script src="js/hud.js" defer></script>
   <script src="js/game.js" defer></script>
   <script src="js/main.js" defer></script>

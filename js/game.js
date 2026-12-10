@@ -8,43 +8,53 @@
     CREDITS: "credits",
     PLAYING: "playing",
     PAUSED: "paused",
+    LEVEL_COMPLETED: "level-completed",
+    GAME_OVER: "game-over",
+    VICTORY: "victory",
   });
 
-  const LEVELS = Object.freeze([
+  const LEVELS =
+    (global.MagnetBoots && global.MagnetBoots.LEVEL_METADATA) ||
+    Object.freeze([
     {
       id: 1,
-      code: "SEC-01",
-      name: "Docking Bay Alpha",
-      difficulty: "Standard",
-      summary: "Calibrate polarity boots across low-gravity cargo decks.",
+      code: "LVL-01",
+      name: "Magnetic Training",
+      difficulty: "Easy",
+      summary: "Learn movement, magnetic boots, wall climbing, and ceiling walking.",
+      timeLimit: 120,
     },
     {
       id: 2,
-      code: "SEC-02",
-      name: "Polarity Shaft",
-      difficulty: "Standard",
-      summary: "Chain ceiling and floor reversals through vertical vents.",
+      code: "LVL-02",
+      name: "Magnetic Challenge",
+      difficulty: "Medium",
+      summary: "Complete two data-core targets across narrow platforms and moving hazards.",
+      timeLimit: 135,
     },
     {
       id: 3,
-      code: "SEC-03",
-      name: "Mag-Rail Conduit",
-      difficulty: "Elevated",
-      summary: "Ride energized tracks while avoiding charged barriers.",
+      code: "LVL-03",
+      name: "Electric Escape",
+      difficulty: "Hard",
+      summary: "Activate three power switches past timed electric shock zones and mag-lifts.",
+      timeLimit: 150,
     },
     {
       id: 4,
-      code: "SEC-04",
-      name: "Flux Reactor",
-      difficulty: "Hard",
-      summary: "Navigate alternating magnetic coils under timed surges.",
+      code: "LVL-04",
+      name: "Magnetic Maze",
+      difficulty: "Very Hard",
+      summary: "Navigate floor, wall, and ceiling routes to unlock the maze vault.",
+      timeLimit: 180,
     },
     {
       id: 5,
-      code: "SEC-05",
-      name: "Zero-G Core",
-      difficulty: "Extreme",
-      summary: "Master continuous polarity switching in the central core.",
+      code: "LVL-05",
+      name: "Ultimate Magnetic Mission",
+      difficulty: "Expert",
+      summary: "Complete three objectives, deactivate the reactor, and escape before zero.",
+      timeLimit: 180,
     },
   ]);
 
@@ -165,14 +175,17 @@
       this.environment = global.MagnetBoots.EnvironmentRenderer
         ? new global.MagnetBoots.EnvironmentRenderer()
         : null;
-      this.testRoom = global.MagnetBoots.createTestRoom
+      this.currentLevel = global.MagnetBoots.createLevel
+        ? global.MagnetBoots.createLevel(this.selectedLevel)
+        : global.MagnetBoots.createTestRoom
         ? global.MagnetBoots.createTestRoom()
         : null;
-      if (this.testRoom) {
-        this.testRoom.showLegend = true;
-      }
+      const spawn = (this.currentLevel && this.currentLevel.spawn) || {
+        x: 120,
+        y: 628,
+      };
       this.player = global.MagnetBoots.Player
-        ? new global.MagnetBoots.Player(120, 628)
+        ? new global.MagnetBoots.Player(spawn.x, spawn.y)
         : null;
       if (this.player) {
         this.player.grounded = true;
@@ -184,8 +197,11 @@
         ? new global.MagnetBoots.PhysicsWorld()
         : null;
 
+      this.cameraX = 0;
+      this.cameraY = 0;
       this.score = 0;
-      this.timeRemaining = 120;
+      this.timeRemaining =
+        (this.currentLevel && this.currentLevel.timeLimit) || 120;
       this.lives = 3;
       this.health = 100;
       this.maxHealth = 100;
@@ -281,15 +297,29 @@
     }
 
     resetLevelState() {
+      if (global.MagnetBoots.createLevel) {
+        this.currentLevel = global.MagnetBoots.createLevel(this.selectedLevel);
+      } else if (global.MagnetBoots.createTestRoom) {
+        this.currentLevel = global.MagnetBoots.createTestRoom();
+      }
+      const spawn = (this.currentLevel && this.currentLevel.spawn) || {
+        x: 120,
+        y: 628,
+      };
       this.score = 0;
-      this.timeRemaining = 120;
+      this.timeRemaining =
+        (this.currentLevel && this.currentLevel.timeLimit) || 120;
       this.lives = 3;
       this.health = this.maxHealth;
       this.objectivesSummary = "0 / 1";
       this.hintText = "";
+      this.cameraX = 0;
+      this.cameraY = 0;
       this.accumulator = 0;
       if (this.player) {
-        this.player.reset(120, 628);
+        this.player.spawnX = spawn.x;
+        this.player.spawnY = spawn.y;
+        this.player.reset(spawn.x, spawn.y);
       }
       if (this.magnet) {
         this.magnet.reset(this.player);
@@ -365,7 +395,11 @@
     }
 
     fixedUpdate(dt) {
-      if (this.state !== GAME_STATES.PLAYING || !this.player || !this.testRoom) {
+      if (
+        this.state !== GAME_STATES.PLAYING ||
+        !this.player ||
+        !this.currentLevel
+      ) {
         this.input.jumpJustPressed = false;
         this.input.upJustPressed = false;
         this.input.magnetJustPressed = false;
@@ -373,16 +407,24 @@
       }
 
       const wasConnected = this.player.magnetConnected;
+      const prevHint = this.hintText;
+
       if (this.physics) {
         this.physics.stepPlayer(
           dt,
           this.player,
           this.input,
           this.magnet,
-          this.testRoom
+          this.currentLevel
         );
       }
-      if (wasConnected !== this.player.magnetConnected) {
+
+      this.updateLevelGameplay(dt);
+
+      if (
+        wasConnected !== this.player.magnetConnected ||
+        prevHint !== this.hintText
+      ) {
         this.notify();
       }
 
@@ -391,6 +433,74 @@
       this.input.jumpJustPressed = false;
       this.input.upJustPressed = false;
       this.input.magnetJustPressed = false;
+    }
+
+    updateLevelGameplay(_dt) {
+      const level = this.currentLevel;
+      const overlap = global.MagnetBoots.Collision
+        ? global.MagnetBoots.Collision.aabbOverlap
+        : null;
+      if (!level || !overlap || !this.player.alive) {
+        return;
+      }
+
+      // Active tutorial hint lookup
+      this.hintText = "";
+      if (level.hints) {
+        const pcx = this.player.x + this.player.w * 0.5;
+        for (let i = 0; i < level.hints.length; i += 1) {
+          const h = level.hints[i];
+          if (pcx >= h.x && pcx <= h.x + h.w) {
+            this.hintText = h.text;
+            break;
+          }
+        }
+      }
+
+      // Collectibles
+      if (level.collectibles) {
+        const hits = global.MagnetBoots.Collision.findOverlappingEntities(
+          this.player,
+          level.collectibles
+        );
+        for (let i = 0; i < hits.length; i += 1) {
+          hits[i].collected = true;
+          this.score += hits[i].value || 100;
+          if (this.soundEnabled) {
+            this.sound.playConfirm();
+          }
+          this.notify();
+        }
+      }
+
+      // Static hazards (spikes) -> respawn at checkpoint/spawn
+      if (level.hazards) {
+        for (let i = 0; i < level.hazards.length; i += 1) {
+          const hz = level.hazards[i];
+          if (overlap(this.player, hz)) {
+            this.player.reset(this.player.spawnX, this.player.spawnY);
+            if (this.magnet) {
+              this.magnet.reset(this.player);
+            }
+            if (this.soundEnabled) {
+              this.sound.playBack();
+            }
+            this.notify();
+            return;
+          }
+        }
+      }
+
+      // Exit door check
+      if (
+        level.exitDoor &&
+        !level.exitDoor.locked &&
+        overlap(this.player, level.exitDoor)
+      ) {
+        this.objectivesSummary = "1 / 1";
+        this.score += 500;
+        this.setState(GAME_STATES.LEVEL_COMPLETED);
+      }
     }
 
     update(dt) {
@@ -482,50 +592,125 @@
       }
     }
 
+    renderExitDoor(ctx, door) {
+      if (!door) {
+        return;
+      }
+      ctx.save();
+      ctx.fillStyle = door.locked ? "#334155" : "#064e3b";
+      ctx.fillRect(door.x, door.y, door.w, door.h);
+      ctx.strokeStyle = door.locked ? "#f59e0b" : "#34d399";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(door.x + 1.5, door.y + 1.5, door.w - 3, door.h - 3);
+
+      // Inner portal glow
+      const pulse = 0.55 + 0.35 * Math.sin(this.time * 4);
+      ctx.fillStyle = door.locked
+        ? "rgba(245, 158, 11, 0.2)"
+        : `rgba(52, 211, 153, ${pulse.toFixed(2)})`;
+      ctx.fillRect(door.x + 7, door.y + 8, door.w - 14, door.h - 12);
+
+      ctx.fillStyle = door.locked ? "#fbbf24" : "#6ee7b7";
+      ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        door.locked ? "LOCKED" : "EXIT",
+        door.x + door.w * 0.5,
+        door.y - 6
+      );
+      ctx.restore();
+    }
+
+    renderBasicCollectiblesAndHazards(ctx, level) {
+      if (level.hazards) {
+        for (let i = 0; i < level.hazards.length; i += 1) {
+          const hz = level.hazards[i];
+          ctx.fillStyle = "#fb7185";
+          const toothW = 14;
+          for (let x = hz.x; x < hz.x + hz.w - 4; x += toothW) {
+            ctx.beginPath();
+            ctx.moveTo(x, hz.y + hz.h);
+            ctx.lineTo(x + toothW * 0.5, hz.y);
+            ctx.lineTo(x + toothW, hz.y + hz.h);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+
+      if (level.collectibles) {
+        for (let i = 0; i < level.collectibles.length; i += 1) {
+          const c = level.collectibles[i];
+          if (c.collected) {
+            continue;
+          }
+          const bob = Math.sin(this.time * 4 + c.x * 0.05) * 3;
+          ctx.save();
+          ctx.fillStyle = "rgba(250, 204, 21, 0.22)";
+          ctx.beginPath();
+          ctx.arc(c.x, c.y + bob, c.r + 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#facc15";
+          ctx.beginPath();
+          ctx.arc(c.x, c.y + bob, c.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+
     render(ctx, width, height) {
       if (
         (this.state === GAME_STATES.PLAYING ||
-          this.state === GAME_STATES.PAUSED) &&
+          this.state === GAME_STATES.PAUSED ||
+          this.state === GAME_STATES.LEVEL_COMPLETED ||
+          this.state === GAME_STATES.GAME_OVER) &&
         this.environment &&
-        this.testRoom
+        this.currentLevel
       ) {
-        const scale = Math.min(
-          width / this.testRoom.width,
-          height / this.testRoom.height
-        );
-        const offsetX = (width - this.testRoom.width * scale) * 0.5;
-        const offsetY = (height - this.testRoom.height * scale) * 0.5;
+        const level = this.currentLevel;
+        const scale = Math.min(height / level.height, 1.35);
+        const viewW = width / scale;
+        const viewH = height / scale;
+
+        if (this.player) {
+          const targetCamX = Math.max(
+            0,
+            Math.min(
+              Math.max(0, level.width - viewW),
+              this.player.x + this.player.w * 0.5 - viewW * 0.45
+            )
+          );
+          const targetCamY = Math.max(
+            0,
+            Math.min(
+              Math.max(0, level.height - viewH),
+              this.player.y + this.player.h * 0.5 - viewH * 0.5
+            )
+          );
+          this.cameraX += (targetCamX - this.cameraX) * 0.14;
+          this.cameraY += (targetCamY - this.cameraY) * 0.14;
+        }
+
+        const padX = level.width < viewW ? (viewW - level.width) * 0.5 : 0;
+        const padY = level.height < viewH ? (viewH - level.height) * 0.5 : 0;
 
         this.environment.renderParallaxBackground(
           ctx,
           width,
           height,
-          Math.sin(this.time * 0.25) * 80,
-          0
+          this.cameraX,
+          this.cameraY
         );
         ctx.save();
-        ctx.translate(offsetX, offsetY);
         ctx.scale(scale, scale);
-        this.environment.renderDecor(ctx, this.testRoom.decor);
-        for (let i = 0; i < this.testRoom.platforms.length; i += 1) {
-          this.environment.renderPlatform(ctx, this.testRoom.platforms[i]);
+        ctx.translate(padX - this.cameraX, padY - this.cameraY);
+        this.environment.renderDecor(ctx, level.decor);
+        for (let i = 0; i < level.platforms.length; i += 1) {
+          this.environment.renderPlatform(ctx, level.platforms[i]);
         }
-        if (this.testRoom.showLegend) {
-          this.environment.drawSurfaceBadge(
-            ctx,
-            180,
-            472,
-            "NON-MAGNETIC SURFACE",
-            false
-          );
-          this.environment.drawSurfaceBadge(
-            ctx,
-            520,
-            372,
-            "METAL (MAGNETIC)",
-            true
-          );
-        }
+        this.renderExitDoor(ctx, level.exitDoor);
+        this.renderBasicCollectiblesAndHazards(ctx, level);
         if (this.player) {
           this.player.render(ctx);
         }
@@ -533,7 +718,7 @@
           this.magnet.renderEffects(ctx, this.player);
         }
         if (this.physics && this.player) {
-          this.physics.renderDebugOverlay(ctx, this.player, this.testRoom);
+          this.physics.renderDebugOverlay(ctx, this.player, level);
         }
         ctx.restore();
         return;
