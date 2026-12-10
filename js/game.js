@@ -203,8 +203,14 @@
       this.cameraX = 0;
       this.cameraY = 0;
       this.score = 0;
+      this.scoring = global.MagnetBoots.ScoreManager
+        ? new global.MagnetBoots.ScoreManager()
+        : null;
       this.timeRemaining =
         (this.currentLevel && this.currentLevel.timeLimit) || 120;
+      if (this.scoring) {
+        this.scoring.reset(this.timeRemaining);
+      }
       this.lives = 3;
       this.health = 100;
       this.maxHealth = 100;
@@ -319,6 +325,9 @@
       this.score = 0;
       this.timeRemaining =
         (this.currentLevel && this.currentLevel.timeLimit) || 120;
+      if (this.scoring) {
+        this.scoring.reset(this.timeRemaining);
+      }
       this.lives = 3;
       this.health = this.maxHealth;
       this.objectivesSummary = this.computeObjectivesSummary();
@@ -355,6 +364,14 @@
       }
       const done = level.targets.filter((t) => t.active).length;
       return `${done} / ${level.targets.length}`;
+    }
+
+    awardScore(points, x, y, label) {
+      if (this.scoring) {
+        this.score = this.scoring.award(points, x, y, label);
+      } else {
+        this.score += points;
+      }
     }
 
     restartLevel() {
@@ -501,6 +518,9 @@
         level.hazards &&
         global.MagnetBoots.HazardSystem.collides(this.player, level.hazards)
       ) {
+        if (this.scoring) {
+          this.scoring.onDamage();
+        }
         this.player.reset(this.player.spawnX, this.player.spawnY);
         if (this.magnet) {
           this.magnet.reset(this.player);
@@ -516,13 +536,14 @@
         const progress = this.objectives.update(level, this.player);
         if (progress.changed) {
           progress.collected.forEach((item) => {
-            this.score += item.id ? 200 : item.value || 100;
+            const points = item.id ? 200 : item.value || 100;
+            this.awardScore(points, item.x, item.y, `+${points}`);
             if (this.soundEnabled) {
               this.sound.playConfirm();
             }
           });
-          progress.activated.forEach(() => {
-            this.score += 250;
+          progress.activated.forEach((target) => {
+            this.awardScore(250, target.x, target.y, "+250 OBJECTIVE");
             if (this.soundEnabled) {
               this.sound.playConfirm();
             }
@@ -543,7 +564,15 @@
         overlap(this.player, level.exitDoor)
       ) {
         this.objectivesSummary = "1 / 1";
-        this.score += 500;
+        this.awardScore(500, level.exitDoor.x + level.exitDoor.w * 0.5, level.exitDoor.y, "LEVEL CLEAR +500");
+        if (this.scoring) {
+          this.scoring.awardCompletion(
+            this.timeRemaining,
+            level.exitDoor.x + level.exitDoor.w * 0.5,
+            level.exitDoor.y - 20
+          );
+          this.score = this.scoring.score;
+        }
         this.setState(GAME_STATES.LEVEL_COMPLETED);
       }
     }
@@ -556,6 +585,13 @@
       }
       if (this.state === GAME_STATES.PLAYING) {
         this.playPulse += clampedDt * 2.2;
+        if (this.scoring) {
+          const bonusAwarded = this.scoring.update(clampedDt, this.player);
+          this.score = this.scoring.score;
+          if (bonusAwarded) {
+            this.notify();
+          }
+        }
         this.accumulator = Math.min(this.accumulator + clampedDt, this.fixedDt * 6);
         while (this.accumulator >= this.fixedDt) {
           this.fixedUpdate(this.fixedDt);
@@ -812,6 +848,9 @@
         this.renderExitDoor(ctx, level.exitDoor);
         this.renderDoors(ctx, level.doors);
         this.renderBasicCollectiblesAndHazards(ctx, level);
+        if (this.scoring) {
+          this.scoring.render(ctx);
+        }
         if (this.player) {
           this.player.render(ctx);
         }
