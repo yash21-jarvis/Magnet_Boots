@@ -311,7 +311,7 @@
         (this.currentLevel && this.currentLevel.timeLimit) || 120;
       this.lives = 3;
       this.health = this.maxHealth;
-      this.objectivesSummary = "0 / 1";
+      this.objectivesSummary = this.computeObjectivesSummary();
       this.hintText = "";
       this.cameraX = 0;
       this.cameraY = 0;
@@ -324,6 +324,15 @@
       if (this.magnet) {
         this.magnet.reset(this.player);
       }
+    }
+
+    computeObjectivesSummary() {
+      const level = this.currentLevel;
+      if (!level || !level.targets || level.targets.length === 0) {
+        return level && level.exitDoor && !level.exitDoor.locked ? "0 / 1" : "0 / 1";
+      }
+      const done = level.targets.filter((t) => t.active).length;
+      return `${done} / ${level.targets.length}`;
     }
 
     restartLevel() {
@@ -473,11 +482,23 @@
         }
       }
 
-      // Static hazards (spikes) -> respawn at checkpoint/spawn
+      // Moving & static hazards
       if (level.hazards) {
         for (let i = 0; i < level.hazards.length; i += 1) {
           const hz = level.hazards[i];
-          if (overlap(this.player, hz)) {
+          if (hz.kind === "movingOrb") {
+            const offset = Math.sin(this.time * (hz.speed || 2) + (hz.phase || 0)) * (hz.range || 100);
+            if (hz.axis === "x") {
+              hz.x = hz.baseX + offset;
+            } else {
+              hz.y = hz.baseY + offset;
+            }
+          }
+          const hit =
+            hz.kind === "movingOrb"
+              ? global.MagnetBoots.Collision.circleRectOverlap(hz.x, hz.y, hz.r, this.player)
+              : overlap(this.player, hz);
+          if (hit) {
             this.player.reset(this.player.spawnX, this.player.spawnY);
             if (this.magnet) {
               this.magnet.reset(this.player);
@@ -488,6 +509,33 @@
             this.notify();
             return;
           }
+        }
+      }
+
+      // Level targets (simultaneous objectives)
+      if (level.targets && level.targets.length > 0) {
+        let changed = false;
+        for (let i = 0; i < level.targets.length; i += 1) {
+          const tgt = level.targets[i];
+          if (
+            !tgt.active &&
+            global.MagnetBoots.Collision.circleRectOverlap(tgt.x, tgt.y, tgt.r + 4, this.player)
+          ) {
+            tgt.active = true;
+            this.score += 250;
+            changed = true;
+            if (this.soundEnabled) {
+              this.sound.playConfirm();
+            }
+          }
+        }
+        if (changed) {
+          const allDone = level.targets.every((t) => t.active);
+          if (allDone && level.exitDoor) {
+            level.exitDoor.locked = false;
+          }
+          this.objectivesSummary = this.computeObjectivesSummary();
+          this.notify();
         }
       }
 
@@ -625,16 +673,53 @@
       if (level.hazards) {
         for (let i = 0; i < level.hazards.length; i += 1) {
           const hz = level.hazards[i];
-          ctx.fillStyle = "#fb7185";
-          const toothW = 14;
-          for (let x = hz.x; x < hz.x + hz.w - 4; x += toothW) {
+          if (hz.kind === "movingOrb") {
+            ctx.save();
+            ctx.fillStyle = "rgba(251, 113, 133, 0.25)";
             ctx.beginPath();
-            ctx.moveTo(x, hz.y + hz.h);
-            ctx.lineTo(x + toothW * 0.5, hz.y);
-            ctx.lineTo(x + toothW, hz.y + hz.h);
-            ctx.closePath();
+            ctx.arc(hz.x, hz.y, hz.r + 6, 0, Math.PI * 2);
             ctx.fill();
+            ctx.fillStyle = "#f43f5e";
+            ctx.beginPath();
+            ctx.arc(hz.x, hz.y, hz.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#fda4af";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            ctx.fillStyle = "#fb7185";
+            const toothW = 14;
+            for (let x = hz.x; x < hz.x + hz.w - 4; x += toothW) {
+              ctx.beginPath();
+              ctx.moveTo(x, hz.y + hz.h);
+              ctx.lineTo(x + toothW * 0.5, hz.y);
+              ctx.lineTo(x + toothW, hz.y + hz.h);
+              ctx.closePath();
+              ctx.fill();
+            }
           }
+        }
+      }
+
+      if (level.targets) {
+        for (let i = 0; i < level.targets.length; i += 1) {
+          const t = level.targets[i];
+          ctx.save();
+          ctx.strokeStyle = t.active ? "#34d399" : "#22d3ee";
+          ctx.fillStyle = t.active
+            ? "rgba(52, 211, 153, 0.3)"
+            : "rgba(34, 211, 238, 0.2)";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = t.active ? "#6ee7b7" : "#67e8f9";
+          ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(t.active ? "OK" : "NODE", t.x, t.y + 3);
+          ctx.restore();
         }
       }
 

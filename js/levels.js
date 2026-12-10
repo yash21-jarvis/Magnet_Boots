@@ -113,8 +113,106 @@
     };
   }
 
+  function buildLevel2() {
+    const S = getSurfaceTypes();
+    return {
+      id: 2,
+      code: "LVL-02",
+      name: "Magnetic Challenge",
+      difficulty: "Medium",
+      timeLimit: 135,
+      width: 1800,
+      height: 720,
+      spawn: { x: 80, y: 588 },
+      exitDoor: { x: 1660, y: 452, w: 46, h: 68, locked: true, isExit: true },
+      checkpoints: [{ x: 960, y: 472, w: 28, h: 48 }],
+      platforms: [
+        // Chamber bounds
+        { x: 0, y: 0, w: 1800, h: 40, type: S.NORMAL },
+        { x: 0, y: 40, w: 40, h: 680, type: S.NORMAL },
+        { x: 1760, y: 40, w: 40, h: 680, type: S.NORMAL },
+
+        // Start deck
+        { x: 40, y: 620, w: 240, h: 100, type: S.NORMAL },
+
+        // Narrow alternating platforms (left-mid)
+        { x: 340, y: 540, w: 100, h: 24, type: S.METAL },
+        { x: 500, y: 440, w: 100, h: 24, type: S.NORMAL },
+        { x: 370, y: 310, w: 110, h: 24, type: S.METAL },
+        { x: 540, y: 120, w: 260, h: 32, type: S.METAL }, // Upper ceiling/platform for Target A
+
+        // Mid checkpoint bridge
+        { x: 880, y: 520, w: 180, h: 28, type: S.NORMAL },
+        // Overhead metal rail for switching across mid-right
+        { x: 900, y: 220, w: 580, h: 32, type: S.METAL },
+
+        // Lower narrow platforms for Target B
+        { x: 1120, y: 610, w: 110, h: 24, type: S.NORMAL },
+        { x: 1280, y: 610, w: 130, h: 24, type: S.METAL },
+        { x: 1450, y: 570, w: 80, h: 24, type: S.NORMAL },
+
+        // Exit ledge
+        { x: 1560, y: 520, w: 200, h: 200, type: S.METAL },
+
+        // Pit hazard floor
+        { x: 280, y: 684, w: 1280, h: 36, type: S.NORMAL },
+      ],
+      hazards: [
+        { kind: "spikes", x: 300, y: 666, w: 1240, h: 18 },
+        {
+          kind: "movingOrb",
+          x: 660,
+          y: 350,
+          baseX: 660,
+          baseY: 350,
+          r: 16,
+          axis: "y",
+          range: 120,
+          speed: 2.2,
+          phase: 0,
+        },
+        {
+          kind: "movingOrb",
+          x: 1180,
+          y: 410,
+          baseX: 1180,
+          baseY: 410,
+          r: 16,
+          axis: "x",
+          range: 190,
+          speed: 2.0,
+          phase: 1.1,
+        },
+      ],
+      collectibles: [
+        { kind: "orb", x: 390, y: 502, r: 10, value: 100 },
+        { kind: "orb", x: 970, y: 482, r: 10, value: 100 },
+        { kind: "orb", x: 1190, y: 274, r: 10, value: 100 },
+      ],
+      targets: [
+        { id: "target_a", kind: "target", x: 670, y: 182, r: 16, label: "Alpha Node", active: false },
+        { id: "target_b", kind: "target", x: 1345, y: 572, r: 16, label: "Beta Node", active: false },
+      ],
+      objectives: [
+        { id: "targets", type: "target", label: "Activate Both Nodes", required: 2, current: 0 },
+      ],
+      doors: [],
+      hints: [
+        { x: 40, w: 320, text: "OBJECTIVE: Activate Alpha Node (upper) & Beta Node (lower), then reach the Exit." },
+      ],
+      decor: [
+        { kind: "pipe", x: 40, y: 78, w: 1720, h: 16, horizontal: true },
+        { kind: "conduit", x: 520, y: 40, w: 18, h: 644 },
+        { kind: "conduit", x: 1240, y: 40, w: 18, h: 644 },
+        { kind: "machinery", x: 100, y: 516, w: 96, h: 104 },
+      ],
+    };
+  }
+
   function createLevel(levelId) {
     switch (Number(levelId)) {
+      case 2:
+        return buildLevel2();
       case 1:
       default:
         return buildLevel1();
