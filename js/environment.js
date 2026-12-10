@@ -312,7 +312,9 @@
       this.renderDecor(ctx, room.decor);
 
       for (let i = 0; i < room.platforms.length; i += 1) {
-        this.renderPlatform(ctx, room.platforms[i]);
+        if (room.platforms[i].visible !== false) {
+          this.renderPlatform(ctx, room.platforms[i]);
+        }
       }
 
       // Test-room surface legend badges

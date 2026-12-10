@@ -427,26 +427,13 @@
       const wasConnected = this.player.magnetConnected;
       const prevHint = this.hintText;
 
-      // Update moving platforms before player physics step
-      if (this.currentLevel.platforms) {
-        for (let i = 0; i < this.currentLevel.platforms.length; i += 1) {
-          const p = this.currentLevel.platforms[i];
-          if (!p.moving) {
-            continue;
-          }
-          const prevX = p.x;
-          const prevY = p.y;
-          const offset =
-            Math.sin(this.time * (p.speed || 1.5) + (p.phase || 0)) *
-            (p.range || 100);
-          if (p.axis === "x") {
-            p.x = p.baseX + offset;
-          } else {
-            p.y = p.baseY + offset;
-          }
-          p.dx = p.x - prevX;
-          p.dy = p.y - prevY;
-        }
+      if (global.MagnetBoots.HazardSystem) {
+        global.MagnetBoots.HazardSystem.updateLevel(
+          this.currentLevel,
+          dt,
+          this.time,
+          this.player
+        );
       }
 
       if (this.physics) {
@@ -542,48 +529,19 @@
         }
       }
 
-      // Moving & static hazards
-      if (level.hazards) {
-        for (let i = 0; i < level.hazards.length; i += 1) {
-          const hz = level.hazards[i];
-          if (hz.kind === "movingOrb") {
-            const offset = Math.sin(this.time * (hz.speed || 2) + (hz.phase || 0)) * (hz.range || 100);
-            if (hz.axis === "x") {
-              hz.x = hz.baseX + offset;
-            } else {
-              hz.y = hz.baseY + offset;
-            }
-          } else if (hz.kind === "electricZone") {
-            const period = hz.period || 3.0;
-            const cycle = (this.time + (hz.phase || 0)) % period;
-            hz.active = cycle < (hz.activeDuration || 1.4);
-            hz.warning = !hz.active && cycle > period - 0.55;
-          } else if (hz.kind === "movingLaser") {
-            const offset = Math.sin(this.time * (hz.speed || 1.5) + (hz.phase || 0)) * (hz.range || 80);
-            if (hz.axis === "x") {
-              hz.x = hz.baseX + offset;
-            } else {
-              hz.y = hz.baseY + offset;
-            }
-          }
-          const hit =
-            hz.kind === "movingOrb"
-              ? global.MagnetBoots.Collision.circleRectOverlap(hz.x, hz.y, hz.r, this.player)
-              : hz.kind === "electricZone"
-              ? hz.active && overlap(this.player, hz)
-              : overlap(this.player, hz);
-          if (hit) {
-            this.player.reset(this.player.spawnX, this.player.spawnY);
-            if (this.magnet) {
-              this.magnet.reset(this.player);
-            }
-            if (this.soundEnabled) {
-              this.sound.playBack();
-            }
-            this.notify();
-            return;
-          }
+      if (
+        level.hazards &&
+        global.MagnetBoots.HazardSystem.collides(this.player, level.hazards)
+      ) {
+        this.player.reset(this.player.spawnX, this.player.spawnY);
+        if (this.magnet) {
+          this.magnet.reset(this.player);
         }
+        if (this.soundEnabled) {
+          this.sound.playBack();
+        }
+        this.notify();
+        return;
       }
 
       // Level targets (simultaneous objectives)
@@ -785,72 +743,8 @@
     }
 
     renderBasicCollectiblesAndHazards(ctx, level) {
-      if (level.hazards) {
-        for (let i = 0; i < level.hazards.length; i += 1) {
-          const hz = level.hazards[i];
-          if (hz.kind === "electricZone") {
-            ctx.save();
-            if (hz.active) {
-              ctx.fillStyle = "rgba(56, 189, 248, 0.24)";
-              ctx.fillRect(hz.x, hz.y, hz.w, hz.h);
-              ctx.strokeStyle = "#38bdf8";
-              ctx.lineWidth = 2;
-              ctx.strokeRect(hz.x, hz.y, hz.w, hz.h);
-              ctx.strokeStyle = "#e0f2fe";
-              ctx.beginPath();
-              const midY = hz.y + hz.h * 0.5;
-              ctx.moveTo(hz.x, midY);
-              for (let lx = hz.x + 16; lx < hz.x + hz.w; lx += 18) {
-                ctx.lineTo(lx, midY + Math.sin(this.time * 40 + lx) * (hz.h * 0.35));
-              }
-              ctx.lineTo(hz.x + hz.w, midY);
-              ctx.stroke();
-            } else {
-              ctx.fillStyle = hz.warning
-                ? "rgba(250, 204, 21, 0.16)"
-                : "rgba(148, 163, 184, 0.08)";
-              ctx.fillRect(hz.x, hz.y, hz.w, hz.h);
-              ctx.strokeStyle = hz.warning ? "#facc15" : "rgba(148, 163, 184, 0.25)";
-              ctx.setLineDash([5, 5]);
-              ctx.strokeRect(hz.x, hz.y, hz.w, hz.h);
-            }
-            ctx.restore();
-          } else if (hz.kind === "movingLaser") {
-            ctx.save();
-            ctx.fillStyle = "rgba(251, 113, 133, 0.2)";
-            ctx.fillRect(hz.x - 4, hz.y - 4, hz.w + 8, hz.h + 8);
-            ctx.fillStyle = "#fb7185";
-            ctx.fillRect(hz.x, hz.y, hz.w, hz.h);
-            ctx.fillStyle = "#fff1f2";
-            ctx.fillRect(hz.x, hz.y + hz.h * 0.4, hz.w, Math.max(2, hz.h * 0.2));
-            ctx.restore();
-          } else if (hz.kind === "movingOrb") {
-            ctx.save();
-            ctx.fillStyle = "rgba(251, 113, 133, 0.25)";
-            ctx.beginPath();
-            ctx.arc(hz.x, hz.y, hz.r + 6, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = "#f43f5e";
-            ctx.beginPath();
-            ctx.arc(hz.x, hz.y, hz.r, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = "#fda4af";
-            ctx.lineWidth = 2;
-            ctx.stroke();
-            ctx.restore();
-          } else {
-            ctx.fillStyle = "#fb7185";
-            const toothW = 14;
-            for (let x = hz.x; x < hz.x + hz.w - 4; x += toothW) {
-              ctx.beginPath();
-              ctx.moveTo(x, hz.y + hz.h);
-              ctx.lineTo(x + toothW * 0.5, hz.y);
-              ctx.lineTo(x + toothW, hz.y + hz.h);
-              ctx.closePath();
-              ctx.fill();
-            }
-          }
-        }
+      if (global.MagnetBoots.HazardSystem) {
+        global.MagnetBoots.HazardSystem.render(ctx, level.hazards || [], this.time);
       }
 
       if (level.targets) {
@@ -967,7 +861,9 @@
         ctx.translate(padX - this.cameraX, padY - this.cameraY);
         this.environment.renderDecor(ctx, level.decor);
         for (let i = 0; i < level.platforms.length; i += 1) {
-          this.environment.renderPlatform(ctx, level.platforms[i]);
+          if (level.platforms[i].visible !== false) {
+            this.environment.renderPlatform(ctx, level.platforms[i]);
+          }
         }
         this.renderExitDoor(ctx, level.exitDoor);
         this.renderDoors(ctx, level.doors);

@@ -398,6 +398,7 @@
         { kind: "movingOrb", x: 638, y: 360, baseX: 638, baseY: 360, r: 15, axis: "y", range: 95, speed: 2.1, phase: 0.3 },
         { kind: "electricZone", x: 1215, y: 540, w: 120, h: 80, period: 3.2, activeDuration: 1.35, phase: 0.6, active: false },
         { kind: "movingOrb", x: 1830, y: 390, baseX: 1830, baseY: 390, r: 15, axis: "x", range: 115, speed: 1.8, phase: 1.2 },
+        { kind: "rotatingObstacle", x: 1480, y: 378, length: 130, thickness: 12, rotationSpeed: 0.9, initialAngle: 0.2 },
       ],
       keys: [
         { id: "maze-key-a", x: 638, y: 408, r: 12, collected: false },
@@ -481,6 +482,7 @@
         { kind: "movingLaser", x: 980, y: 190, baseX: 980, baseY: 190, w: 250, h: 10, axis: "y", range: 70, speed: 1.8, phase: 0.2 },
         { kind: "movingLaser", x: 1980, y: 390, baseX: 1980, baseY: 390, w: 180, h: 10, axis: "x", range: 90, speed: 2.2, phase: 1.1 },
         { kind: "movingOrb", x: 1780, y: 370, baseX: 1780, baseY: 370, r: 16, axis: "y", range: 100, speed: 2, phase: 0.8 },
+        { kind: "rotatingObstacle", x: 2320, y: 388, length: 110, thickness: 12, rotationSpeed: -1.1, initialAngle: 0.7 },
       ],
       targets: [
         { id: "switch-a", kind: "switch", x: 680, y: 390, r: 16, label: "Switch A", active: false },
@@ -509,19 +511,26 @@
   }
 
   function createLevel(levelId) {
+    let level;
     switch (Number(levelId)) {
       case 5:
-        return buildLevel5();
+        level = buildLevel5();
+        break;
       case 4:
-        return buildLevel4();
+        level = buildLevel4();
+        break;
       case 3:
-        return buildLevel3();
+        level = buildLevel3();
+        break;
       case 2:
-        return buildLevel2();
+        level = buildLevel2();
+        break;
       case 1:
       default:
-        return buildLevel1();
+        level = buildLevel1();
+        break;
     }
+    return MagnetBoots.HazardSystem.prepareLevel(level);
   }
 
   MagnetBoots.LEVEL_METADATA = LEVEL_METADATA;
