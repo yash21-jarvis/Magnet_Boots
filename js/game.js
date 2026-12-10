@@ -332,6 +332,11 @@
         const found = level.keys.filter((key) => key.collected).length;
         return `${found} / ${level.keys.length} keys`;
       }
+      if (level && level.id === 5 && level.targets) {
+        const switches = level.targets.filter((target) => target.kind === "switch" && target.active).length;
+        const reactor = level.targets.some((target) => target.kind === "reactor" && target.active) ? 1 : 0;
+        return `SW ${switches}/3 · CORE ${reactor}/1`;
+      }
       if (!level || !level.targets || level.targets.length === 0) {
         return level && level.exitDoor && !level.exitDoor.locked ? "0 / 1" : "0 / 1";
       }
@@ -553,6 +558,13 @@
             const cycle = (this.time + (hz.phase || 0)) % period;
             hz.active = cycle < (hz.activeDuration || 1.4);
             hz.warning = !hz.active && cycle > period - 0.55;
+          } else if (hz.kind === "movingLaser") {
+            const offset = Math.sin(this.time * (hz.speed || 1.5) + (hz.phase || 0)) * (hz.range || 80);
+            if (hz.axis === "x") {
+              hz.x = hz.baseX + offset;
+            } else {
+              hz.y = hz.baseY + offset;
+            }
           }
           const hit =
             hz.kind === "movingOrb"
@@ -579,8 +591,14 @@
         let changed = false;
         for (let i = 0; i < level.targets.length; i += 1) {
           const tgt = level.targets[i];
+          const requirementsMet =
+            !tgt.requiresTargets ||
+            tgt.requiresTargets.every((requiredId) =>
+              level.targets.some((target) => target.id === requiredId && target.active)
+            );
           if (
             !tgt.active &&
+            requirementsMet &&
             global.MagnetBoots.Collision.circleRectOverlap(tgt.x, tgt.y, tgt.r + 4, this.player)
           ) {
             tgt.active = true;
@@ -592,6 +610,17 @@
           }
         }
         if (changed) {
+          if (level.objectives) {
+            const switches = level.targets.filter((target) => target.kind === "switch" && target.active).length;
+            const reactor = level.targets.some((target) => target.kind === "reactor" && target.active) ? 1 : 0;
+            level.objectives.forEach((objective) => {
+              if (objective.id === "switches") {
+                objective.current = switches;
+              } else if (objective.id === "reactor") {
+                objective.current = reactor;
+              }
+            });
+          }
           const allDone = level.targets.every((t) => t.active);
           if (allDone && level.exitDoor) {
             level.exitDoor.locked = false;
@@ -605,6 +634,10 @@
       if (
         level.exitDoor &&
         !level.exitDoor.locked &&
+        (!level.exitDoor.requiresTargets ||
+          level.exitDoor.requiresTargets.every((requiredId) =>
+            level.targets && level.targets.some((target) => target.id === requiredId && target.active)
+          )) &&
         overlap(this.player, level.exitDoor)
       ) {
         this.objectivesSummary = "1 / 1";
@@ -782,6 +815,15 @@
               ctx.strokeRect(hz.x, hz.y, hz.w, hz.h);
             }
             ctx.restore();
+          } else if (hz.kind === "movingLaser") {
+            ctx.save();
+            ctx.fillStyle = "rgba(251, 113, 133, 0.2)";
+            ctx.fillRect(hz.x - 4, hz.y - 4, hz.w + 8, hz.h + 8);
+            ctx.fillStyle = "#fb7185";
+            ctx.fillRect(hz.x, hz.y, hz.w, hz.h);
+            ctx.fillStyle = "#fff1f2";
+            ctx.fillRect(hz.x, hz.y + hz.h * 0.4, hz.w, Math.max(2, hz.h * 0.2));
+            ctx.restore();
           } else if (hz.kind === "movingOrb") {
             ctx.save();
             ctx.fillStyle = "rgba(251, 113, 133, 0.25)";
@@ -827,7 +869,8 @@
           ctx.fillStyle = t.active ? "#6ee7b7" : "#67e8f9";
           ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
           ctx.textAlign = "center";
-          ctx.fillText(t.active ? "OK" : "NODE", t.x, t.y + 3);
+          const targetLabel = t.active ? "OK" : t.kind === "reactor" ? "CORE" : "NODE";
+          ctx.fillText(targetLabel, t.x, t.y + 3);
           ctx.restore();
         }
       }

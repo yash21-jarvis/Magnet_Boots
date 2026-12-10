@@ -431,8 +431,87 @@
     };
   }
 
+  function buildLevel5() {
+    const S = getSurfaceTypes();
+    return {
+      id: 5,
+      code: "LVL-05",
+      name: "Ultimate Magnetic Mission",
+      difficulty: "Expert",
+      timeLimit: 180,
+      width: 2600,
+      height: 720,
+      spawn: { x: 82, y: 588 },
+      exitDoor: {
+        id: "facility-exit",
+        x: 2490,
+        y: 452,
+        w: 46,
+        h: 68,
+        locked: true,
+        isExit: true,
+        requiresTargets: ["switch-a", "switch-b", "switch-c", "reactor-core"],
+      },
+      checkpoints: [{ x: 1260, y: 572, w: 28, h: 48 }, { x: 2020, y: 472, w: 28, h: 48 }],
+      platforms: [
+        { x: 0, y: 0, w: 2600, h: 40, type: S.NORMAL },
+        { x: 0, y: 40, w: 40, h: 680, type: S.NORMAL },
+        { x: 2560, y: 40, w: 40, h: 680, type: S.NORMAL },
+        { x: 40, y: 620, w: 300, h: 100, type: S.NORMAL },
+        { x: 420, y: 540, w: 120, h: 24, type: S.METAL },
+        { x: 600, y: 440, w: 120, h: 24, type: S.NORMAL },
+        { x: 780, y: 320, w: 40, h: 300, type: S.METAL },
+        { x: 780, y: 284, w: 480, h: 36, type: S.METAL },
+        { x: 1224, y: 320, w: 36, h: 300, type: S.METAL },
+        { x: 1260, y: 620, w: 280, h: 100, type: S.NORMAL },
+        { x: 1540, y: 540, w: 120, h: 24, type: S.METAL, collapsing: true, collapseDelay: 1.2 },
+        { x: 1720, y: 440, w: 120, h: 24, type: S.NORMAL },
+        { x: 1900, y: 320, w: 40, h: 300, type: S.METAL },
+        { x: 1900, y: 284, w: 320, h: 36, type: S.METAL },
+        { x: 2184, y: 320, w: 36, h: 300, type: S.METAL },
+        { x: 2220, y: 520, w: 340, h: 200, type: S.METAL },
+        { x: 340, y: 684, w: 920, h: 36, type: S.NORMAL },
+        { x: 1540, y: 684, w: 644, h: 36, type: S.NORMAL },
+      ],
+      hazards: [
+        { kind: "spikes", x: 360, y: 666, w: 880, h: 18 },
+        { kind: "spikes", x: 1560, y: 666, w: 600, h: 18 },
+        { kind: "electricZone", x: 1280, y: 540, w: 190, h: 80, period: 2.8, activeDuration: 1.25, phase: 0.1, active: false },
+        { kind: "electricZone", x: 2260, y: 480, w: 180, h: 40, period: 3.1, activeDuration: 1.35, phase: 1.4, active: false },
+        { kind: "movingLaser", x: 980, y: 190, baseX: 980, baseY: 190, w: 250, h: 10, axis: "y", range: 70, speed: 1.8, phase: 0.2 },
+        { kind: "movingLaser", x: 1980, y: 390, baseX: 1980, baseY: 390, w: 180, h: 10, axis: "x", range: 90, speed: 2.2, phase: 1.1 },
+        { kind: "movingOrb", x: 1780, y: 370, baseX: 1780, baseY: 370, r: 16, axis: "y", range: 100, speed: 2, phase: 0.8 },
+      ],
+      targets: [
+        { id: "switch-a", kind: "switch", x: 680, y: 390, r: 16, label: "Switch A", active: false },
+        { id: "switch-b", kind: "switch", x: 1140, y: 336, r: 16, label: "Switch B", active: false },
+        { id: "switch-c", kind: "switch", x: 2080, y: 336, r: 16, label: "Switch C", active: false },
+        { id: "reactor-core", kind: "reactor", x: 2360, y: 476, r: 24, label: "Shut Down Reactor", active: false, requiresTargets: ["switch-a", "switch-b", "switch-c"] },
+      ],
+      objectives: [
+        { id: "switches", type: "switch", label: "Activate the 3 power switches", required: 3, current: 0 },
+        { id: "reactor", type: "reactor", label: "Deactivate the magnetic reactor", required: 1, current: 0 },
+      ],
+      doors: [],
+      hints: [
+        { x: 40, w: 680, text: "MISSION: Activate three switches, then shut down the reactor and reach the exit." },
+        { x: 720, w: 620, text: "MAG-ROUTE: Transfer between floor and ceiling rails. Avoid the moving laser." },
+        { x: 1340, w: 1220, text: "WARNING: Platforms collapse after contact. The reactor remains shielded until all switches are active." },
+      ],
+      decor: [
+        { kind: "pipe", x: 40, y: 76, w: 2520, h: 16, horizontal: true },
+        { kind: "conduit", x: 740, y: 40, w: 18, h: 644 },
+        { kind: "conduit", x: 1860, y: 40, w: 18, h: 644 },
+        { kind: "machinery", x: 100, y: 516, w: 96, h: 104 },
+        { kind: "machinery", x: 2260, y: 416, w: 100, h: 104 },
+      ],
+    };
+  }
+
   function createLevel(levelId) {
     switch (Number(levelId)) {
+      case 5:
+        return buildLevel5();
       case 4:
         return buildLevel4();
       case 3:
@@ -448,4 +527,5 @@
   MagnetBoots.LEVEL_METADATA = LEVEL_METADATA;
   MagnetBoots.createLevel = createLevel;
   MagnetBoots.buildLevel4 = buildLevel4;
+  MagnetBoots.buildLevel5 = buildLevel5;
 })(window);
