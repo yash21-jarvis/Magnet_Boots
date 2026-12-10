@@ -196,6 +196,7 @@
       if (!trigger) {
         return;
       }
+      game.playSound("button");
       handleAction(trigger.dataset.action);
     });
 

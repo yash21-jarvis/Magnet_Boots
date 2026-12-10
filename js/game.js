@@ -58,98 +58,16 @@
     },
   ]);
 
-  const SOUND_STORAGE_KEY = "magnet_boots_sound_enabled";
-
-  function readSavedSoundPreference() {
-    try {
-      const raw = global.localStorage.getItem(SOUND_STORAGE_KEY);
-      if (raw === null) {
-        return true;
-      }
-      return raw === "true";
-    } catch (_err) {
-      return true;
-    }
-  }
-
-  function saveSoundPreference(enabled) {
-    try {
-      global.localStorage.setItem(SOUND_STORAGE_KEY, String(enabled));
-    } catch (_err) {
-      // Ignore storage failures under restricted file:// contexts.
-    }
-  }
-
-  class SoundEngine {
-    constructor() {
-      this.ctx = null;
-    }
-
-    ensureContext() {
-      if (this.ctx) {
-        if (this.ctx.state === "suspended") {
-          this.ctx.resume().catch(function () {});
-        }
-        return this.ctx;
-      }
-      const AudioCtx = global.AudioContext || global.webkitAudioContext;
-      if (!AudioCtx) {
-        return null;
-      }
-      this.ctx = new AudioCtx();
-      return this.ctx;
-    }
-
-    playTone(frequency, duration, type, gainValue) {
-      const ctx = this.ensureContext();
-      if (!ctx) {
-        return;
-      }
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.type = type || "sine";
-      osc.frequency.setValueAtTime(frequency, now);
-      osc.frequency.exponentialRampToValueAtTime(
-        Math.max(40, frequency * 1.18),
-        now + duration
-      );
-
-      gain.gain.setValueAtTime(gainValue || 0.06, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + duration);
-    }
-
-    playClick() {
-      this.playTone(520, 0.08, "triangle", 0.06);
-    }
-
-    playConfirm() {
-      if (!this.ensureContext()) {
-        return;
-      }
-      this.playTone(440, 0.09, "sine", 0.06);
-      global.setTimeout(() => this.playTone(660, 0.12, "triangle", 0.05), 55);
-    }
-
-    playBack() {
-      this.playTone(340, 0.08, "sine", 0.05);
-    }
-  }
-
   class GameStateManager {
     constructor() {
       this.state = GAME_STATES.MENU;
       this.previousState = null;
-      this.soundEnabled = readSavedSoundPreference();
+      this.audio = global.MagnetBoots.AudioManager
+        ? new global.MagnetBoots.AudioManager()
+        : null;
+      this.soundEnabled = this.audio ? this.audio.enabled : true;
       this.selectedLevel = 1;
       this.listeners = new Set();
-      this.sound = new SoundEngine();
       this.storage = global.MagnetBoots.GameStorage
         ? new global.MagnetBoots.GameStorage()
         : null;
@@ -161,6 +79,7 @@
         radius: 1.2 + (idx % 3) * 0.9,
         polarity: idx % 2 === 0 ? 1 : -1,
       }));
+      this.effectParticles = [];
       this.time = 0;
       this.playPulse = 0;
       this.fixedDt = 1 / 60;
@@ -250,6 +169,12 @@
       return this.storage ? this.storage.getHighScore(levelId) : 0;
     }
 
+    playSound(name) {
+      if (this.audio) {
+        this.audio.play(name);
+      }
+    }
+
     subscribe(listener) {
       if (typeof listener === "function") {
         this.listeners.add(listener);
@@ -295,14 +220,24 @@
         });
       }
 
-      if (this.soundEnabled) {
+      if (this.audio) {
+        const pauseMusic =
+          nextState === GAME_STATES.PAUSED ||
+          nextState === GAME_STATES.LEVEL_COMPLETED ||
+          nextState === GAME_STATES.GAME_OVER ||
+          nextState === GAME_STATES.VICTORY;
         if (nextState === GAME_STATES.PLAYING) {
-          this.sound.playConfirm();
+          this.audio.play("start");
+        } else if (nextState === GAME_STATES.PAUSED) {
+          this.audio.play("pause");
+        } else if (nextState === GAME_STATES.LEVEL_COMPLETED || nextState === GAME_STATES.VICTORY) {
+          this.audio.play("win");
+        } else if (nextState === GAME_STATES.GAME_OVER) {
+          this.audio.play("lose");
         } else if (nextState === GAME_STATES.MENU) {
-          this.sound.playBack();
-        } else {
-          this.sound.playClick();
+          this.audio.play("back");
         }
+        this.audio.setMusicPaused(pauseMusic);
       }
 
       this.notify();
@@ -314,9 +249,6 @@
         return false;
       }
       this.selectedLevel = target.id;
-      if (this.soundEnabled) {
-        this.sound.playClick();
-      }
       this.notify();
       return true;
     }
@@ -365,6 +297,7 @@
       this.hintText = "";
       this.time = 0;
       this.playPulse = 0;
+      this.effectParticles.length = 0;
       Object.keys(this.input).forEach((key) => {
         this.input[key] = false;
       });
@@ -410,6 +343,23 @@
       }
     }
 
+    spawnEffectParticles(x, y, color) {
+      for (let i = 0; i < 12; i += 1) {
+        const angle = i * 2.399963229728653;
+        const speed = 34 + (i % 4) * 12;
+        this.effectParticles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 0.65,
+          maxLife: 0.65,
+          radius: 1.5 + (i % 3),
+          color,
+        });
+      }
+    }
+
     respawnPlayer() {
       if (!this.player) {
         return;
@@ -426,6 +376,11 @@
       }
       this.health = Math.max(0, this.health - 35);
       this.damageCooldown = 1;
+      this.spawnEffectParticles(
+        this.player.x + this.player.w * 0.5,
+        this.player.y + this.player.h * 0.5,
+        "#fb7185"
+      );
       if (this.scoring) {
         this.scoring.onDamage();
       }
@@ -451,10 +406,10 @@
     }
 
     toggleSound() {
-      this.soundEnabled = !this.soundEnabled;
-      saveSoundPreference(this.soundEnabled);
-      if (this.soundEnabled) {
-        this.sound.playConfirm();
+      if (this.audio) {
+        this.soundEnabled = this.audio.toggle();
+      } else {
+        this.soundEnabled = !this.soundEnabled;
       }
       this.notify();
       return this.soundEnabled;
@@ -475,13 +430,12 @@
         return false;
       }
       const next = this.magnet.toggle(this.player);
-      if (this.soundEnabled) {
-        if (next) {
-          this.sound.playTone(620, 0.08, "sine", 0.05);
-        } else {
-          this.sound.playTone(300, 0.07, "triangle", 0.04);
-        }
-      }
+      this.playSound(next ? "magnetOn" : "magnetOff");
+      this.spawnEffectParticles(
+        this.player.x + this.player.w * 0.5,
+        this.player.y + this.player.h * 0.5,
+        next ? "#22d3ee" : "#fb7185"
+      );
       this.notify();
       return next;
     }
@@ -586,9 +540,7 @@
         global.MagnetBoots.HazardSystem.collides(this.player, level.hazards)
       ) {
         this.applyHazardDamage();
-        if (this.soundEnabled) {
-          this.sound.playBack();
-        }
+        this.playSound("hazard");
         return;
       }
 
@@ -609,15 +561,13 @@
           progress.collected.forEach((item) => {
             const points = item.id ? 200 : item.value || 100;
             this.awardScore(points, item.x, item.y, `+${points}`);
-            if (this.soundEnabled) {
-              this.sound.playConfirm();
-            }
+            this.spawnEffectParticles(item.x, item.y, "#facc15");
+            this.playSound("collect");
           });
           progress.activated.forEach((target) => {
             this.awardScore(250, target.x, target.y, "+250 OBJECTIVE");
-            if (this.soundEnabled) {
-              this.sound.playConfirm();
-            }
+            this.spawnEffectParticles(target.x, target.y, "#34d399");
+            this.playSound("objective");
           });
           this.objectivesSummary = progress.summary;
           this.notify();
@@ -689,6 +639,16 @@
           this.fixedUpdate(this.fixedDt);
           this.accumulator -= this.fixedDt;
         }
+      }
+      if (this.state !== GAME_STATES.PAUSED) {
+        this.effectParticles = this.effectParticles.filter((particle) => {
+          particle.life -= clampedDt;
+          particle.x += particle.vx * clampedDt;
+          particle.y += particle.vy * clampedDt;
+          particle.vx *= 0.985;
+          particle.vy *= 0.985;
+          return particle.life > 0;
+        });
       }
       for (let i = 0; i < this.particles.length; i += 1) {
         const p = this.particles[i];
@@ -947,6 +907,16 @@
         }
         if (this.player) {
           this.player.render(ctx);
+        }
+        for (let i = 0; i < this.effectParticles.length; i += 1) {
+          const particle = this.effectParticles[i];
+          ctx.save();
+          ctx.globalAlpha = particle.life / particle.maxLife;
+          ctx.fillStyle = particle.color;
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
         if (this.magnet && this.player) {
           this.magnet.renderEffects(ctx, this.player);
