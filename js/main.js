@@ -69,6 +69,7 @@
       card.type = "button";
       card.className = "level-card";
       card.dataset.levelId = String(lvl.id);
+      card.disabled = !game.isLevelUnlocked(lvl.id);
 
       card.innerHTML = `
         <div class="level-card-top">
@@ -77,6 +78,10 @@
         </div>
         <div class="level-name">${lvl.name}</div>
         <div class="level-desc">${lvl.summary}</div>
+        <div class="level-card-progress">
+          <span data-level-status>${game.isLevelUnlocked(lvl.id) ? "UNLOCKED" : "LOCKED"}</span>
+          <span>BEST <strong data-level-best>${game.getHighScore(lvl.id)}</strong></span>
+        </div>
       `;
 
       card.addEventListener("click", function () {
@@ -112,7 +117,18 @@
       const cards = levelGrid.querySelectorAll(".level-card");
       cards.forEach(function (card) {
         const id = Number(card.dataset.levelId);
+        const unlocked = id <= snapshot.unlockedLevel;
+        card.disabled = !unlocked;
+        card.classList.toggle("locked", !unlocked);
         card.classList.toggle("selected", id === snapshot.selectedLevel);
+        const status = card.querySelector("[data-level-status]");
+        const best = card.querySelector("[data-level-best]");
+        if (status) {
+          status.textContent = unlocked ? "UNLOCKED" : "LOCKED";
+        }
+        if (best) {
+          best.textContent = String(game.getHighScore(id));
+        }
       });
     }
 

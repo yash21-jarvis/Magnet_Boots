@@ -150,6 +150,9 @@
       this.selectedLevel = 1;
       this.listeners = new Set();
       this.sound = new SoundEngine();
+      this.storage = global.MagnetBoots.GameStorage
+        ? new global.MagnetBoots.GameStorage()
+        : null;
 
       this.particles = Array.from({ length: 42 }, (_, idx) => ({
         x: (idx * 73) % 1000 / 1000,
@@ -239,6 +242,14 @@
       );
     }
 
+    isLevelUnlocked(levelId) {
+      return this.storage ? this.storage.isLevelUnlocked(levelId) : Number(levelId) === 1;
+    }
+
+    getHighScore(levelId) {
+      return this.storage ? this.storage.getHighScore(levelId) : 0;
+    }
+
     subscribe(listener) {
       if (typeof listener === "function") {
         this.listeners.add(listener);
@@ -254,6 +265,7 @@
         previousState: this.previousState,
         soundEnabled: this.soundEnabled,
         selectedLevel: this.selectedLevel,
+        unlockedLevel: this.storage ? this.storage.getUnlockedLevel() : 1,
         levelInfo: this.getSelectedLevelInfo(),
         magnetActive: this.magnet ? this.magnet.active : false,
         magnetConnected: this.player ? this.player.magnetConnected : false,
@@ -293,23 +305,28 @@
 
     selectLevel(levelId) {
       const target = LEVELS.find((lvl) => lvl.id === levelId);
-      if (!target) {
-        return;
+      if (!target || !this.isLevelUnlocked(target.id)) {
+        return false;
       }
       this.selectedLevel = target.id;
       if (this.soundEnabled) {
         this.sound.playClick();
       }
       this.notify();
+      return true;
     }
 
     startGame(levelId) {
-      if (typeof levelId === "number") {
-        this.selectLevel(levelId);
+      if (typeof levelId === "number" && !this.selectLevel(levelId)) {
+        return false;
+      }
+      if (!this.isLevelUnlocked(this.selectedLevel)) {
+        return false;
       }
       this.resetLevelState();
       this.setState(GAME_STATES.PLAYING);
       this.notify();
+      return true;
     }
 
     resetLevelState() {
@@ -616,6 +633,10 @@
             level.exitDoor.y - 20
           );
           this.score = this.scoring.score;
+        }
+        if (this.storage) {
+          this.storage.saveHighScore(this.selectedLevel, this.score);
+          this.storage.unlockLevel(Math.min(this.selectedLevel + 1, LEVELS.length));
         }
         this.setState(GAME_STATES.LEVEL_COMPLETED);
       }
