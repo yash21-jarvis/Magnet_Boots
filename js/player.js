@@ -20,6 +20,19 @@
     RIGHT: "right",
   });
 
+  const MOVEMENT_CONFIG = Object.freeze({
+    MAX_SPEED: 275,
+    GROUND_ACCEL: 2100,
+    AIR_ACCEL: 1350,
+    GROUND_FRICTION: 1950,
+    AIR_FRICTION: 380,
+    GRAVITY: 1320,
+    MAX_FALL_SPEED: 760,
+    JUMP_SPEED: 530,
+    COYOTE_TIME: 0.09,
+    JUMP_BUFFER_TIME: 0.1,
+  });
+
   class Player {
     constructor(x, y) {
       this.spawnX = x || 100;
@@ -46,6 +59,8 @@
       this.deathTimer = 0;
       this.alive = true;
       this.invulnTimer = 0;
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
     }
 
     reset(x, y) {
@@ -65,6 +80,62 @@
       this.deathTimer = 0;
       this.alive = true;
       this.invulnTimer = 0;
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
+    }
+
+    applyBasicMovement(dt, input) {
+      if (!this.alive) {
+        return;
+      }
+
+      const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      const accel = this.grounded
+        ? MOVEMENT_CONFIG.GROUND_ACCEL
+        : MOVEMENT_CONFIG.AIR_ACCEL;
+      const friction = this.grounded
+        ? MOVEMENT_CONFIG.GROUND_FRICTION
+        : MOVEMENT_CONFIG.AIR_FRICTION;
+
+      if (moveDir !== 0) {
+        this.facing = moveDir;
+        this.vx += moveDir * accel * dt;
+        if (Math.abs(this.vx) > MOVEMENT_CONFIG.MAX_SPEED) {
+          this.vx = moveDir * MOVEMENT_CONFIG.MAX_SPEED;
+        }
+      } else if (Math.abs(this.vx) > 0) {
+        const drop = friction * dt;
+        if (Math.abs(this.vx) <= drop) {
+          this.vx = 0;
+        } else {
+          this.vx -= Math.sign(this.vx) * drop;
+        }
+      }
+
+      if (this.grounded) {
+        this.coyoteTimer = MOVEMENT_CONFIG.COYOTE_TIME;
+      } else {
+        this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+      }
+
+      if (input.jumpJustPressed) {
+        this.jumpBufferTimer = MOVEMENT_CONFIG.JUMP_BUFFER_TIME;
+      } else {
+        this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+      }
+
+      if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
+        this.vy = -MOVEMENT_CONFIG.JUMP_SPEED;
+        this.grounded = false;
+        this.coyoteTimer = 0;
+        this.jumpBufferTimer = 0;
+      }
+
+      // Apply gravity
+      this.vy = Math.min(
+        MOVEMENT_CONFIG.MAX_FALL_SPEED,
+        this.vy + MOVEMENT_CONFIG.GRAVITY * dt
+      );
     }
 
     getCenter() {
@@ -357,5 +428,6 @@
 
   MagnetBoots.PLAYER_ANIM_STATES = PLAYER_ANIM_STATES;
   MagnetBoots.GRAVITY_DIRS = GRAVITY_DIRS;
+  MagnetBoots.MOVEMENT_CONFIG = MOVEMENT_CONFIG;
   MagnetBoots.Player = Player;
 })(window);

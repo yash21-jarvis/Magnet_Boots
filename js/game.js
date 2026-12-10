@@ -150,6 +150,17 @@
       }));
       this.time = 0;
       this.playPulse = 0;
+      this.fixedDt = 1 / 60;
+      this.accumulator = 0;
+      this.input = {
+        left: false,
+        right: false,
+        up: false,
+        down: false,
+        jump: false,
+        jumpJustPressed: false,
+        magnetJustPressed: false,
+      };
       this.environment = global.MagnetBoots.EnvironmentRenderer
         ? new global.MagnetBoots.EnvironmentRenderer()
         : null;
@@ -241,6 +252,10 @@
       if (typeof levelId === "number") {
         this.selectLevel(levelId);
       }
+      if (this.player) {
+        this.player.reset(120, 628);
+      }
+      this.accumulator = 0;
       this.setState(GAME_STATES.PLAYING);
     }
 
@@ -264,20 +279,90 @@
       }
     }
 
+    setInputKey(action, pressed) {
+      if (action === "jump" && pressed && !this.input.jump) {
+        this.input.jumpJustPressed = true;
+      }
+      if (action in this.input) {
+        this.input[action] = pressed;
+      }
+    }
+
+    resolveBasicPlatforms(player, platforms) {
+      // Horizontal movement & resolution
+      player.x += player.vx * this.fixedDt;
+      for (let i = 0; i < platforms.length; i += 1) {
+        const p = platforms[i];
+        if (
+          player.x < p.x + p.w &&
+          player.x + player.w > p.x &&
+          player.y < p.y + p.h &&
+          player.y + player.h > p.y
+        ) {
+          if (player.vx > 0) {
+            player.x = p.x - player.w;
+          } else if (player.vx < 0) {
+            player.x = p.x + p.w;
+          }
+          player.vx = 0;
+        }
+      }
+
+      // Vertical movement & resolution
+      player.y += player.vy * this.fixedDt;
+      player.grounded = false;
+      for (let i = 0; i < platforms.length; i += 1) {
+        const p = platforms[i];
+        if (
+          player.x < p.x + p.w &&
+          player.x + player.w > p.x &&
+          player.y < p.y + p.h &&
+          player.y + player.h > p.y
+        ) {
+          if (player.vy >= 0) {
+            player.y = p.y - player.h;
+            player.vy = 0;
+            player.grounded = true;
+          } else if (player.vy < 0) {
+            player.y = p.y + p.h;
+            player.vy = 0;
+          }
+        }
+      }
+    }
+
+    fixedUpdate(dt) {
+      if (this.state !== GAME_STATES.PLAYING || !this.player || !this.testRoom) {
+        this.input.jumpJustPressed = false;
+        this.input.magnetJustPressed = false;
+        return;
+      }
+
+      this.player.applyBasicMovement(dt, this.input);
+      this.resolveBasicPlatforms(this.player, this.testRoom.platforms);
+      this.player.updateAnimation(dt);
+
+      this.input.jumpJustPressed = false;
+      this.input.magnetJustPressed = false;
+    }
+
     update(dt) {
-      this.time += dt;
+      const clampedDt = Math.min(dt, 0.1);
+      this.time += clampedDt;
       if (this.environment) {
-        this.environment.update(dt);
+        this.environment.update(clampedDt);
       }
       if (this.state === GAME_STATES.PLAYING) {
-        this.playPulse += dt * 2.2;
-        if (this.player) {
-          this.player.updateAnimation(dt);
+        this.playPulse += clampedDt * 2.2;
+        this.accumulator = Math.min(this.accumulator + clampedDt, this.fixedDt * 6);
+        while (this.accumulator >= this.fixedDt) {
+          this.fixedUpdate(this.fixedDt);
+          this.accumulator -= this.fixedDt;
         }
       }
       for (let i = 0; i < this.particles.length; i += 1) {
         const p = this.particles[i];
-        p.y -= p.speed * dt * (p.polarity > 0 ? 1 : -0.7);
+        p.y -= p.speed * clampedDt * (p.polarity > 0 ? 1 : -0.7);
         if (p.y < -0.02) {
           p.y = 1.02;
         } else if (p.y > 1.02) {

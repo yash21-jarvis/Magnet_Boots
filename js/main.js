@@ -171,7 +171,30 @@
       handleAction(trigger.dataset.action);
     });
 
+    const KEY_MAP = {
+      ArrowLeft: "left",
+      KeyA: "left",
+      ArrowRight: "right",
+      KeyD: "right",
+      ArrowUp: "up",
+      KeyW: "up",
+      ArrowDown: "down",
+      KeyS: "down",
+      Space: "jump",
+    };
+
     window.addEventListener("keydown", function (event) {
+      const mapped = KEY_MAP[event.code];
+      if (mapped) {
+        if (game.getState() === GAME_STATES.PLAYING) {
+          event.preventDefault();
+        }
+        game.setInputKey(mapped, true);
+        if (event.code === "KeyW" || event.code === "ArrowUp") {
+          game.setInputKey("jump", true);
+        }
+      }
+
       if (event.key === "Escape") {
         const current = game.getState();
         if (current === GAME_STATES.PLAYING) {
@@ -182,6 +205,24 @@
       } else if (event.key === "m" || event.key === "M") {
         game.toggleSound();
       }
+    });
+
+    window.addEventListener("keyup", function (event) {
+      const mapped = KEY_MAP[event.code];
+      if (mapped) {
+        game.setInputKey(mapped, false);
+        if (event.code === "KeyW" || event.code === "ArrowUp") {
+          game.setInputKey("jump", false);
+        }
+      }
+    });
+
+    window.addEventListener("blur", function () {
+      game.setInputKey("left", false);
+      game.setInputKey("right", false);
+      game.setInputKey("up", false);
+      game.setInputKey("down", false);
+      game.setInputKey("jump", false);
     });
 
     window.addEventListener("resize", resizeCanvas);
