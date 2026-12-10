@@ -22,6 +22,15 @@ const MODULES = [
   "game.js",
 ];
 
+test("HTML entry point references existing stylesheets and scripts", () => {
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const references = Array.from(html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g));
+  assert.ok(references.length > 0);
+  references.forEach((match) => {
+    assert.ok(fs.existsSync(path.join(ROOT, match[1])), `Missing asset ${match[1]}`);
+  });
+});
+
 function createRuntime(savedProgress) {
   const values = new Map();
   if (savedProgress) {
