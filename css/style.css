@@ -100,6 +100,26 @@ body {
   box-shadow: 0 0 10px var(--cyan);
 }
 
+.hud-magnet-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.85);
+  color: var(--text-muted);
+  font-size: 11px;
+  transition: border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.hud-magnet-pill[data-active="true"] {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  background: rgba(14, 116, 144, 0.25);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.32);
+}
+
 .hud-actions {
   display: flex;
   align-items: center;

@@ -21,6 +21,8 @@
   const levelGrid = document.getElementById("level-grid");
   const selectedLevelSummary = document.getElementById("selected-level-summary");
   const hudSectorLabel = document.getElementById("hud-sector-label");
+  const hudMagnetPill = document.getElementById("hud-magnet-pill");
+  const hudMagnetText = document.getElementById("hud-magnet-text");
 
   const soundButtons = [
     {
@@ -121,6 +123,15 @@
     if (hudSectorLabel && info) {
       hudSectorLabel.textContent = `${info.code} // ${info.name.toUpperCase()}`;
     }
+    if (hudMagnetPill && hudMagnetText) {
+      const isActive = Boolean(snapshot.magnetActive);
+      hudMagnetPill.dataset.active = String(isActive);
+      hudMagnetText.textContent = isActive
+        ? snapshot.magnetConnected
+          ? "BOOTS: LOCKED [E]"
+          : "BOOTS: ON [E]"
+        : "BOOTS: OFF [E]";
+    }
   }
 
   function handleAction(action) {
@@ -195,7 +206,9 @@
         }
       }
 
-      if (event.key === "Escape") {
+      if (event.code === "KeyE" && !event.repeat && game.getState() === GAME_STATES.PLAYING) {
+        game.toggleMagnet();
+      } else if (event.key === "Escape") {
         const current = game.getState();
         if (current === GAME_STATES.PLAYING) {
           game.setState(GAME_STATES.PAUSED);

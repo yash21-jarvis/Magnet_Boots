@@ -176,6 +176,9 @@
       if (this.player) {
         this.player.grounded = true;
       }
+      this.magnet = global.MagnetBoots.MagnetSystem
+        ? new global.MagnetBoots.MagnetSystem()
+        : null;
     }
 
     getState() {
@@ -208,6 +211,8 @@
         soundEnabled: this.soundEnabled,
         selectedLevel: this.selectedLevel,
         levelInfo: this.getSelectedLevelInfo(),
+        magnetActive: this.magnet ? this.magnet.active : false,
+        magnetConnected: this.player ? this.player.magnetConnected : false,
       };
       this.listeners.forEach((listener) => listener(snapshot));
     }
@@ -255,8 +260,12 @@
       if (this.player) {
         this.player.reset(120, 628);
       }
+      if (this.magnet) {
+        this.magnet.reset(this.player);
+      }
       this.accumulator = 0;
       this.setState(GAME_STATES.PLAYING);
+      this.notify();
     }
 
     toggleSound() {
@@ -279,9 +288,29 @@
       }
     }
 
+    toggleMagnet() {
+      if (!this.magnet || !this.player || !this.player.alive) {
+        return false;
+      }
+      const next = this.magnet.toggle(this.player);
+      if (this.soundEnabled) {
+        if (next) {
+          this.sound.playTone(620, 0.08, "sine", 0.05);
+        } else {
+          this.sound.playTone(300, 0.07, "triangle", 0.04);
+        }
+      }
+      this.notify();
+      return next;
+    }
+
     setInputKey(action, pressed) {
       if (action === "jump" && pressed && !this.input.jump) {
         this.input.jumpJustPressed = true;
+      }
+      if (action === "magnet" && pressed) {
+        this.toggleMagnet();
+        return;
       }
       if (action in this.input) {
         this.input[action] = pressed;
@@ -339,6 +368,28 @@
       }
 
       this.player.applyBasicMovement(dt, this.input);
+      if (this.magnet) {
+        const wasConnected = this.player.magnetConnected;
+        this.magnet.update(dt, this.player, this.testRoom.platforms);
+        if (this.magnet.active && this.player.attachedSurface && !this.player.grounded) {
+          // Gentle magnetic attraction toward nearest metal surface
+          const p = this.player.attachedSurface;
+          const pcx = this.player.x + this.player.w * 0.5;
+          const pcy = this.player.y + this.player.h * 0.5;
+          const nearestX = Math.max(p.x, Math.min(pcx, p.x + p.w));
+          const nearestY = Math.max(p.y, Math.min(pcy, p.y + p.h));
+          const dx = nearestX - pcx;
+          const dy = nearestY - pcy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 0.5) {
+            this.player.vx += (dx / dist) * this.magnet.pullStrength * dt;
+            this.player.vy += (dy / dist) * this.magnet.pullStrength * dt;
+          }
+        }
+        if (wasConnected !== this.player.magnetConnected) {
+          this.notify();
+        }
+      }
       this.resolveBasicPlatforms(this.player, this.testRoom.platforms);
       this.player.updateAnimation(dt);
 
@@ -515,6 +566,9 @@
         }
         if (this.player) {
           this.player.render(ctx);
+        }
+        if (this.magnet && this.player) {
+          this.magnet.renderEffects(ctx, this.player);
         }
         ctx.restore();
         return;
