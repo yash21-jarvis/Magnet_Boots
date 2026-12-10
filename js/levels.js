@@ -401,12 +401,12 @@
         { kind: "rotatingObstacle", x: 1480, y: 378, length: 130, thickness: 12, rotationSpeed: 0.9, initialAngle: 0.2 },
       ],
       keys: [
-        { id: "maze-key-a", x: 638, y: 408, r: 12, collected: false },
+        { id: "maze-key-a", x: 638, y: 420, r: 12, collected: false },
         { id: "maze-key-b", x: 1000, y: 356, r: 12, hidden: true, collected: false },
         { id: "maze-key-c", x: 1820, y: 336, r: 12, collected: false },
       ],
       doors: [
-        { id: "maze-gate", x: 1200, y: 452, w: 42, h: 68, locked: true, requiresKeys: ["maze-key-a"] },
+        { id: "maze-gate", x: 1200, y: 552, w: 42, h: 68, locked: true, requiresKeys: ["maze-key-a"] },
       ],
       collectibles: [
         { kind: "orb", x: 472, y: 510, r: 10, value: 100 },

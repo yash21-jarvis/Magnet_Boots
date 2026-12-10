@@ -463,7 +463,7 @@
 
     applyHazardDamage() {
       if (this.damageCooldown > 0) {
-        return;
+        return false;
       }
       this.health = Math.max(0, this.health - 35);
       this.damageCooldown = 1;
@@ -479,12 +479,13 @@
         this.lives -= 1;
         if (this.lives <= 0) {
           this.setState(GAME_STATES.GAME_OVER);
-          return;
+          return true;
         }
         this.health = this.maxHealth;
       }
       this.respawnPlayer();
       this.notify();
+      return true;
     }
 
     restartLevel() {
@@ -630,8 +631,9 @@
         level.hazards &&
         global.MagnetBoots.HazardSystem.collides(this.player, level.hazards)
       ) {
-        this.applyHazardDamage();
-        this.playSound("hazard");
+        if (this.applyHazardDamage()) {
+          this.playSound("hazard");
+        }
         return;
       }
 
