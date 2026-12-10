@@ -214,6 +214,9 @@
       this.lives = 3;
       this.health = 100;
       this.maxHealth = 100;
+      this.respawnPoint = { x: spawn.x, y: spawn.y };
+      this.damageCooldown = 0;
+      this.lastHudSecond = Math.ceil(this.timeRemaining);
       this.objectivesSummary = "0 / 1";
       this.hintText = "";
       if (this.objectives && this.currentLevel) {
@@ -330,6 +333,12 @@
       }
       this.lives = 3;
       this.health = this.maxHealth;
+      this.respawnPoint = { x: spawn.x, y: spawn.y };
+      this.damageCooldown = 0;
+      this.lastHudSecond = Math.ceil(this.timeRemaining);
+      (this.currentLevel.checkpoints || []).forEach((checkpoint) => {
+        checkpoint.active = false;
+      });
       this.objectivesSummary = this.computeObjectivesSummary();
       this.hintText = "";
       this.cameraX = 0;
@@ -372,6 +381,37 @@
       } else {
         this.score += points;
       }
+    }
+
+    respawnPlayer() {
+      if (!this.player) {
+        return;
+      }
+      this.player.reset(this.respawnPoint.x, this.respawnPoint.y);
+      if (this.magnet) {
+        this.magnet.reset(this.player);
+      }
+    }
+
+    applyHazardDamage() {
+      if (this.damageCooldown > 0) {
+        return;
+      }
+      this.health = Math.max(0, this.health - 35);
+      this.damageCooldown = 1;
+      if (this.scoring) {
+        this.scoring.onDamage();
+      }
+      if (this.health === 0) {
+        this.lives -= 1;
+        if (this.lives <= 0) {
+          this.setState(GAME_STATES.GAME_OVER);
+          return;
+        }
+        this.health = this.maxHealth;
+      }
+      this.respawnPlayer();
+      this.notify();
     }
 
     restartLevel() {
@@ -518,18 +558,22 @@
         level.hazards &&
         global.MagnetBoots.HazardSystem.collides(this.player, level.hazards)
       ) {
-        if (this.scoring) {
-          this.scoring.onDamage();
-        }
-        this.player.reset(this.player.spawnX, this.player.spawnY);
-        if (this.magnet) {
-          this.magnet.reset(this.player);
-        }
+        this.applyHazardDamage();
         if (this.soundEnabled) {
           this.sound.playBack();
         }
-        this.notify();
         return;
+      }
+
+      if (level.checkpoints) {
+        for (let i = 0; i < level.checkpoints.length; i += 1) {
+          const checkpoint = level.checkpoints[i];
+          if (!checkpoint.active && overlap(this.player, checkpoint)) {
+            checkpoint.active = true;
+            this.respawnPoint = { x: checkpoint.x, y: checkpoint.y + 16 };
+            this.notify();
+          }
+        }
       }
 
       if (this.objectives) {
@@ -584,6 +628,17 @@
         this.environment.update(clampedDt);
       }
       if (this.state === GAME_STATES.PLAYING) {
+        this.timeRemaining = Math.max(0, this.timeRemaining - clampedDt);
+        this.damageCooldown = Math.max(0, this.damageCooldown - clampedDt);
+        const shownSecond = Math.ceil(this.timeRemaining);
+        if (shownSecond !== this.lastHudSecond) {
+          this.lastHudSecond = shownSecond;
+          this.notify();
+        }
+        if (this.timeRemaining <= 0) {
+          this.setState(GAME_STATES.GAME_OVER);
+          return;
+        }
         this.playPulse += clampedDt * 2.2;
         if (this.scoring) {
           const bonusAwarded = this.scoring.update(clampedDt, this.player);
