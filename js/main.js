@@ -17,12 +17,12 @@
   }
 
   const game = new GameStateManager();
+  const hud = global.MagnetBoots.HUDManager
+    ? new global.MagnetBoots.HUDManager(document)
+    : null;
   const screens = Array.from(document.querySelectorAll("[data-screen]"));
   const levelGrid = document.getElementById("level-grid");
   const selectedLevelSummary = document.getElementById("selected-level-summary");
-  const hudSectorLabel = document.getElementById("hud-sector-label");
-  const hudMagnetPill = document.getElementById("hud-magnet-pill");
-  const hudMagnetText = document.getElementById("hud-magnet-text");
 
   const soundButtons = [
     {
@@ -120,17 +120,8 @@
     if (selectedLevelSummary && info) {
       selectedLevelSummary.textContent = `Selected: ${info.code} ${info.name}`;
     }
-    if (hudSectorLabel && info) {
-      hudSectorLabel.textContent = `${info.code} // ${info.name.toUpperCase()}`;
-    }
-    if (hudMagnetPill && hudMagnetText) {
-      const isActive = Boolean(snapshot.magnetActive);
-      hudMagnetPill.dataset.active = String(isActive);
-      hudMagnetText.textContent = isActive
-        ? snapshot.magnetConnected
-          ? "BOOTS: LOCKED [E]"
-          : "BOOTS: ON [E]"
-        : "BOOTS: OFF [E]";
+    if (hud) {
+      hud.update(snapshot);
     }
   }
 
@@ -164,6 +155,9 @@
         if (game.getState() === GAME_STATES.PAUSED) {
           game.setState(GAME_STATES.PLAYING);
         }
+        break;
+      case "restart":
+        game.restartLevel();
         break;
       case "menu":
         game.setState(GAME_STATES.MENU);
@@ -205,6 +199,13 @@
 
       if (event.code === "KeyE" && !event.repeat && game.getState() === GAME_STATES.PLAYING) {
         game.toggleMagnet();
+      } else if (
+        event.code === "KeyR" &&
+        !event.repeat &&
+        (game.getState() === GAME_STATES.PLAYING ||
+          game.getState() === GAME_STATES.PAUSED)
+      ) {
+        game.restartLevel();
       } else if (event.key === "Escape") {
         const current = game.getState();
         if (current === GAME_STATES.PLAYING) {
@@ -230,6 +231,25 @@
       game.setInputKey("up", false);
       game.setInputKey("down", false);
       game.setInputKey("jump", false);
+    });
+
+    const touchButtons = document.querySelectorAll("[data-control]");
+    touchButtons.forEach(function (btn) {
+      const control = btn.dataset.control;
+      const release = function () {
+        btn.classList.remove("pressed");
+        if (control !== "magnet") {
+          game.setInputKey(control, false);
+        }
+      };
+      btn.addEventListener("pointerdown", function (event) {
+        event.preventDefault();
+        btn.classList.add("pressed");
+        game.setInputKey(control, true);
+      });
+      btn.addEventListener("pointerup", release);
+      btn.addEventListener("pointercancel", release);
+      btn.addEventListener("pointerleave", release);
     });
 
     window.addEventListener("resize", resizeCanvas);

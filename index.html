@@ -166,27 +166,70 @@
 
     <!-- PLAYING HUD OVERLAY -->
     <section class="screen hud-screen" data-screen="playing" aria-label="Gameplay HUD">
-      <div class="hud-bar">
-        <div class="hud-badge">
-          <span class="hud-dot"></span>
-          <span id="hud-sector-label">SEC-01 // DOCKING BAY ALPHA</span>
-          <span class="hud-magnet-pill" id="hud-magnet-pill" data-active="false">
-            <span class="magnet-icon" aria-hidden="true">&#9889;</span>
-            <span id="hud-magnet-text">BOOTS: OFF [E]</span>
-          </span>
+      <div class="hud-top-stack">
+        <div class="hud-bar">
+          <div class="hud-badge">
+            <span class="hud-dot"></span>
+            <span id="hud-sector-label">SEC-01 // DOCKING BAY ALPHA</span>
+            <span class="hud-magnet-pill" id="hud-magnet-pill" data-active="false">
+              <span class="magnet-icon" aria-hidden="true">&#9889;</span>
+              <span id="hud-magnet-text">BOOTS: OFF [E]</span>
+            </span>
+          </div>
+
+          <div class="hud-metrics">
+            <div class="hud-stat">
+              <span class="hud-stat-label">SCORE</span>
+              <span class="hud-stat-val" id="hud-score-value">0000</span>
+            </div>
+            <div class="hud-stat">
+              <span class="hud-stat-label">TIME</span>
+              <span class="hud-stat-val" id="hud-timer-value" data-low="false">02:00</span>
+            </div>
+            <div class="hud-stat">
+              <span class="hud-stat-label">OBJ</span>
+              <span class="hud-stat-val" id="hud-objectives-value">0 / 1</span>
+            </div>
+            <div class="hud-stat hud-health-stat">
+              <span class="hud-stat-label">LIVES <strong id="hud-lives-value">x3</strong></span>
+              <div class="hud-health-track">
+                <div class="hud-health-fill" id="hud-health-fill" style="width: 100%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-actions">
+            <button type="button" class="cyber-btn compact" data-action="restart">
+              Restart [R]
+            </button>
+            <button
+              type="button"
+              class="cyber-btn compact"
+              id="hud-sound-btn"
+              data-action="toggleSound"
+            >
+              Sound: On
+            </button>
+            <button type="button" class="cyber-btn compact" data-action="pause">
+              Pause [Esc]
+            </button>
+          </div>
         </div>
-        <div class="hud-actions">
-          <button
-            type="button"
-            class="cyber-btn compact"
-            id="hud-sound-btn"
-            data-action="toggleSound"
-          >
-            Sound: On
-          </button>
-          <button type="button" class="cyber-btn compact" data-action="pause">
-            Pause (Esc)
-          </button>
+
+        <div class="hud-hint-banner" id="hud-hint-banner" hidden></div>
+      </div>
+
+      <!-- On-screen Touch / Mouse Controls -->
+      <div class="touch-controls" aria-label="On-screen controls">
+        <div class="touch-dpad" aria-label="Directional pad">
+          <button type="button" class="touch-btn dpad-up" data-control="up" aria-label="Up">&#9650;</button>
+          <button type="button" class="touch-btn dpad-left" data-control="left" aria-label="Left">&#9664;</button>
+          <button type="button" class="touch-btn dpad-down" data-control="down" aria-label="Down">&#9660;</button>
+          <button type="button" class="touch-btn dpad-right" data-control="right" aria-label="Right">&#9654;</button>
+        </div>
+        <div class="touch-actions" aria-label="Action buttons">
+          <button type="button" class="touch-btn action-jump" data-control="jump">JUMP</button>
+          <button type="button" class="touch-btn action-magnet" data-control="magnet">MAGNET</button>
         </div>
       </div>
     </section>
@@ -201,17 +244,21 @@
             <span class="btn-tag">01</span>
             <span class="btn-label">Resume</span>
           </button>
+          <button type="button" class="cyber-btn" data-action="restart">
+            <span class="btn-tag">02</span>
+            <span class="btn-label">Restart Sector [R]</span>
+          </button>
           <button
             type="button"
             class="cyber-btn"
             id="pause-sound-btn"
             data-action="toggleSound"
           >
-            <span class="btn-tag">02</span>
+            <span class="btn-tag">03</span>
             <span class="btn-label" id="pause-sound-label">Sound: On</span>
           </button>
           <button type="button" class="cyber-btn" data-action="menu">
-            <span class="btn-tag">03</span>
+            <span class="btn-tag">04</span>
             <span class="btn-label">Main Menu</span>
           </button>
         </div>
@@ -222,6 +269,7 @@
   <script src="js/environment.js" defer></script>
   <script src="js/player.js" defer></script>
   <script src="js/magnet.js" defer></script>
+  <script src="js/hud.js" defer></script>
   <script src="js/game.js" defer></script>
   <script src="js/main.js" defer></script>
 </body>

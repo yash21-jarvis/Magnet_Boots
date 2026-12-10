@@ -180,6 +180,14 @@
       this.magnet = global.MagnetBoots.MagnetSystem
         ? new global.MagnetBoots.MagnetSystem()
         : null;
+
+      this.score = 0;
+      this.timeRemaining = 120;
+      this.lives = 3;
+      this.health = 100;
+      this.maxHealth = 100;
+      this.objectivesSummary = "0 / 1";
+      this.hintText = "";
     }
 
     getState() {
@@ -214,6 +222,12 @@
         levelInfo: this.getSelectedLevelInfo(),
         magnetActive: this.magnet ? this.magnet.active : false,
         magnetConnected: this.player ? this.player.magnetConnected : false,
+        score: this.score,
+        timeRemaining: this.timeRemaining,
+        lives: this.lives,
+        health: this.health,
+        objectivesSummary: this.objectivesSummary,
+        hintText: this.hintText,
       };
       this.listeners.forEach((listener) => listener(snapshot));
     }
@@ -258,15 +272,34 @@
       if (typeof levelId === "number") {
         this.selectLevel(levelId);
       }
+      this.resetLevelState();
+      this.setState(GAME_STATES.PLAYING);
+      this.notify();
+    }
+
+    resetLevelState() {
+      this.score = 0;
+      this.timeRemaining = 120;
+      this.lives = 3;
+      this.health = this.maxHealth;
+      this.objectivesSummary = "0 / 1";
+      this.hintText = "";
+      this.accumulator = 0;
       if (this.player) {
         this.player.reset(120, 628);
       }
       if (this.magnet) {
         this.magnet.reset(this.player);
       }
-      this.accumulator = 0;
-      this.setState(GAME_STATES.PLAYING);
-      this.notify();
+    }
+
+    restartLevel() {
+      this.resetLevelState();
+      if (this.state !== GAME_STATES.PLAYING) {
+        this.setState(GAME_STATES.PLAYING);
+      } else {
+        this.notify();
+      }
     }
 
     toggleSound() {
