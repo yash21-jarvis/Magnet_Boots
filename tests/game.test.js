@@ -86,14 +86,14 @@ test("all five levels construct shared hazards and timed platforms", () => {
   ));
 });
 
-test("maze keys reveal, open intermediate gates, and unlock the vault", () => {
+test("two of three maze keys unlock the vault, while any third key remains optional", () => {
   const { MagnetBoots } = createRuntime();
   const level = MagnetBoots.createLevel(4);
   const objectives = new MagnetBoots.ObjectiveTracker();
   objectives.reset(level);
   const physics = new MagnetBoots.PhysicsWorld();
   assert.equal(level.keys.length, 3);
-  assert.equal(level.objectives[0].required, level.keys.length);
+  assert.equal(level.objectives[0].required, 2);
   assert.ok(physics.getSolidColliders(level).some((solid) => solid.x === 1200));
 
   objectives.update(level, actorAt(638, 420));
@@ -101,14 +101,23 @@ test("maze keys reveal, open intermediate gates, and unlock the vault", () => {
   assert.equal(level.doors[0].locked, false);
   assert.equal(physics.getSolidColliders(level).some((solid) => solid.x === 1200), false);
   assert.equal(level.exitDoor.locked, true);
+  assert.equal(objectives.isComplete(level), false);
+  assert.equal(objectives.getProgress(level), "1 / 2 keys");
 
   objectives.update(level, actorAt(950, 356));
   assert.equal(level.keys[1].revealed, true);
   objectives.update(level, actorAt(1000, 356));
+  assert.equal(level.exitDoor.locked, false);
+  assert.equal(objectives.isComplete(level), true);
+  assert.equal(level.keys[2].collected, false);
+
+  objectives.reset(level);
+  objectives.update(level, actorAt(638, 420));
   objectives.update(level, { x: 1740, y: 444, w: 32, h: 32, alive: true });
   assert.equal(level.keys[2].collected, true);
   assert.equal(level.exitDoor.locked, false);
   assert.equal(objectives.isComplete(level), true);
+  assert.equal(level.keys[1].collected, false);
 });
 
 test("reactor objective remains gated until all three switches are active", () => {
@@ -204,6 +213,47 @@ test("movement, jumping, magnet toggles, and floor-wall-ceiling collision transi
   player.grounded = false;
   physics.resolveSubstep(1 / 60, player, physics.getSolidColliders(level), magnet);
   assert.equal(player.gravityDir, MagnetBoots.GRAVITY_DIRS.UP);
+});
+
+test("magnetic face selection resists direction changes around metal corners", () => {
+  const { MagnetBoots } = createRuntime();
+  const magnet = new MagnetBoots.MagnetSystem();
+  const player = new MagnetBoots.Player(60, 60);
+  const platform = {
+    x: 100,
+    y: 100,
+    w: 40,
+    h: 40,
+    type: MagnetBoots.SURFACE_TYPES.METAL,
+  };
+
+  player.gravityDir = MagnetBoots.GRAVITY_DIRS.DOWN;
+  assert.equal(magnet.findNearestMetalFace(player, [platform]).gravityDir, MagnetBoots.GRAVITY_DIRS.DOWN);
+
+  player.y = 70;
+  const edgeFace = magnet.findNearestMetalFace(player, [platform]);
+  assert.equal(edgeFace.gravityDir, MagnetBoots.GRAVITY_DIRS.RIGHT);
+
+  player.gravityDir = edgeFace.gravityDir;
+  player.y = 60;
+  assert.equal(magnet.findNearestMetalFace(player, [platform]).gravityDir, MagnetBoots.GRAVITY_DIRS.RIGHT);
+
+  const movingPlayer = new MagnetBoots.Player(60, 60);
+  const activeMagnet = new MagnetBoots.MagnetSystem();
+  const physics = new MagnetBoots.PhysicsWorld();
+  activeMagnet.active = true;
+  const world = { platforms: [platform] };
+  let previousDirection = movingPlayer.gravityDir;
+  let directionChanges = 0;
+  for (let frame = 0; frame < 120; frame += 1) {
+    physics.stepPlayer(1 / 60, movingPlayer, {}, activeMagnet, world);
+    if (movingPlayer.gravityDir !== previousDirection) {
+      directionChanges += 1;
+      previousDirection = movingPlayer.gravityDir;
+    }
+  }
+  assert.equal(directionChanges, 1);
+  assert.equal(movingPlayer.magnetConnected, true);
 });
 
 test("disappearing and collapsing platforms become non-solid and return", () => {

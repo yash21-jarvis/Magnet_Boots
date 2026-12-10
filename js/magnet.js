@@ -2,6 +2,7 @@
   "use strict";
 
   const MagnetBoots = (global.MagnetBoots = global.MagnetBoots || {});
+  const FACE_SWITCH_HYSTERESIS = 8;
 
   class MagnetSystem {
     constructor() {
@@ -228,7 +229,18 @@
           const dx = cx - pcx;
           const dy = cy - pcy;
           let gravityDir = dirs.DOWN;
-          if (Math.abs(dx) > Math.abs(dy)) {
+          const horizontalGap = Math.abs(dx);
+          const verticalGap = Math.abs(dy);
+          const currentlyVertical =
+            player.gravityDir === dirs.DOWN || player.gravityDir === dirs.UP;
+          if (currentlyVertical && horizontalGap <= verticalGap + FACE_SWITCH_HYSTERESIS) {
+            gravityDir = dy < 0 ? dirs.UP : dy > 0 ? dirs.DOWN : player.gravityDir;
+          } else if (
+            !currentlyVertical &&
+            verticalGap <= horizontalGap + FACE_SWITCH_HYSTERESIS
+          ) {
+            gravityDir = dx < 0 ? dirs.LEFT : dx > 0 ? dirs.RIGHT : player.gravityDir;
+          } else if (horizontalGap > verticalGap) {
             gravityDir = dx < 0 ? dirs.LEFT : dirs.RIGHT;
           } else {
             gravityDir = dy < 0 ? dirs.UP : dirs.DOWN;

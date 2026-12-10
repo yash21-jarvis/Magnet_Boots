@@ -369,7 +369,7 @@
         h: 68,
         locked: true,
         isExit: true,
-        requiresKeys: ["maze-key-a", "maze-key-b", "maze-key-c"],
+        requiresKeysCount: 2,
       },
       checkpoints: [{ x: 1170, y: 472, w: 28, h: 48 }],
       platforms: [
@@ -415,7 +415,7 @@
       ],
       targets: [],
       objectives: [
-        { id: "keys", type: "key", label: "Find all 3 vault keys", required: 3, current: 0 },
+        { id: "keys", type: "key", label: "Collect any 2 of 3 vault keys", required: 2, current: 0 },
       ],
       hints: [
         { x: 40, w: 650, text: "MAZE: Follow the floor route, then climb the metal wall to reach the ceiling." },

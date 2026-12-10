@@ -3,6 +3,13 @@
 
   const MagnetBoots = (global.MagnetBoots = global.MagnetBoots || {});
 
+  function getRequiredKeyCount(level) {
+    const keyObjective = (level.objectives || []).find((objective) =>
+      objective.type === "key"
+    );
+    return keyObjective ? keyObjective.required : (level.keys || []).length;
+  }
+
   class Collectible {
     constructor(spec) {
       Object.assign(this, spec);
@@ -55,7 +62,9 @@
         objective.current = 0;
       });
       (level.doors || []).forEach((door) => {
-        door.locked = Boolean(door.requiresKeys || door.requiresTargets);
+        door.locked = Boolean(
+          door.requiresKeys || door.requiresKeysCount || door.requiresTargets
+        );
       });
       if (level.exitDoor) {
         level.exitDoor.locked = Boolean(
@@ -120,6 +129,9 @@
         if (door.requiresKeys && !door.requiresKeys.every((id) => collectedKeys.indexOf(id) !== -1)) {
           return;
         }
+        if (door.requiresKeysCount && collectedKeys.length < door.requiresKeysCount) {
+          return;
+        }
         if (door.requiresTargets && !door.requiresTargets.every((id) => activeTargets.indexOf(id) !== -1)) {
           return;
         }
@@ -127,7 +139,7 @@
             (level.targets || []).length && !targetsComplete) {
           return;
         }
-        if (door.requiresKeys || door.requiresTargets || door.isExit) {
+        if (door.requiresKeys || door.requiresKeysCount || door.requiresTargets || door.isExit) {
           door.locked = false;
         }
       });
@@ -135,7 +147,8 @@
 
     isComplete(level) {
       if (level.keys && level.keys.length) {
-        return level.keys.every((key) => key.collected);
+        const found = level.keys.filter((key) => key.collected).length;
+        return found >= getRequiredKeyCount(level);
       }
       if (level.targets && level.targets.length) {
         return level.targets.every((target) => target.active);
@@ -150,7 +163,10 @@
       }
       level.objectives.forEach((objective) => {
         if (objective.type === "key") {
-          objective.current = (level.keys || []).filter((key) => key.collected).length;
+          objective.current = Math.min(
+            (level.keys || []).filter((key) => key.collected).length,
+            objective.required
+          );
         } else if (objective.type === "switch") {
           objective.current = (level.targets || []).filter((target) =>
             target.kind === "switch" && target.active
@@ -168,7 +184,7 @@
     getProgress(level) {
       if (level.keys && level.keys.length) {
         const found = level.keys.filter((key) => key.collected).length;
-        return `${found} / ${level.keys.length} keys`;
+        return `${Math.min(found, getRequiredKeyCount(level))} / ${getRequiredKeyCount(level)} keys`;
       }
       if (level.id === 5 && level.targets) {
         const switches = level.targets.filter((target) => target.kind === "switch" && target.active).length;
