@@ -403,7 +403,7 @@
       keys: [
         { id: "maze-key-a", x: 638, y: 420, r: 12, collected: false },
         { id: "maze-key-b", x: 1000, y: 356, r: 12, hidden: true, collected: false },
-        { id: "maze-key-c", x: 1820, y: 336, r: 12, collected: false },
+        { id: "maze-key-c", x: 1774, y: 460, r: 12, collected: false },
       ],
       doors: [
         { id: "maze-gate", x: 1200, y: 552, w: 42, h: 68, locked: true, requiresKeys: ["maze-key-a"] },
@@ -419,8 +419,8 @@
       ],
       hints: [
         { x: 40, w: 650, text: "MAZE: Follow the floor route, then climb the metal wall to reach the ceiling." },
-        { x: 700, w: 620, text: "MAZE: Find the hidden keys along floor, ceiling, and wall routes. The vault stays locked." },
-        { x: 1320, w: 1040, text: "MAZE: Platforms can vanish beneath you. Collect every key to open the final vault." },
+        { x: 700, w: 620, text: "MAZE: Search the ceiling route for the hidden key. Unlock the gate with the first key." },
+        { x: 1320, w: 1040, text: "MAZE: Climb the far wall to find the final key. Collect all keys to open the vault." },
       ],
       decor: [
         { kind: "pipe", x: 40, y: 76, w: 2320, h: 16, horizontal: true },

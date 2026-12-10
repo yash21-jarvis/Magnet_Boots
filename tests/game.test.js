@@ -92,6 +92,8 @@ test("maze keys reveal, open intermediate gates, and unlock the vault", () => {
   const objectives = new MagnetBoots.ObjectiveTracker();
   objectives.reset(level);
   const physics = new MagnetBoots.PhysicsWorld();
+  assert.equal(level.keys.length, 3);
+  assert.equal(level.objectives[0].required, level.keys.length);
   assert.ok(physics.getSolidColliders(level).some((solid) => solid.x === 1200));
 
   objectives.update(level, actorAt(638, 420));
@@ -103,7 +105,8 @@ test("maze keys reveal, open intermediate gates, and unlock the vault", () => {
   objectives.update(level, actorAt(950, 356));
   assert.equal(level.keys[1].revealed, true);
   objectives.update(level, actorAt(1000, 356));
-  objectives.update(level, actorAt(1820, 336));
+  objectives.update(level, { x: 1740, y: 444, w: 32, h: 32, alive: true });
+  assert.equal(level.keys[2].collected, true);
   assert.equal(level.exitDoor.locked, false);
   assert.equal(objectives.isComplete(level), true);
 });
