@@ -23,6 +23,8 @@
   const screens = Array.from(document.querySelectorAll("[data-screen]"));
   const levelGrid = document.getElementById("level-grid");
   const selectedLevelSummary = document.getElementById("selected-level-summary");
+  const completionSummary = document.getElementById("complete-summary-text");
+  const victorySummary = document.getElementById("victory-summary-text");
 
   const soundButtons = [
     {
@@ -136,6 +138,12 @@
     if (selectedLevelSummary && info) {
       selectedLevelSummary.textContent = `Selected: ${info.code} ${info.name}`;
     }
+    if (completionSummary) {
+      completionSummary.textContent = snapshot.completionSummary || `Score: ${snapshot.score || 0}`;
+    }
+    if (victorySummary) {
+      victorySummary.textContent = snapshot.victorySummary || "";
+    }
     if (hud) {
       hud.update(snapshot);
     }
@@ -176,11 +184,10 @@
         game.restartLevel();
         break;
       case "nextLevel":
-        if (game.selectedLevel < game.getLevels().length) {
-          game.startGame(game.selectedLevel + 1);
-        } else {
-          game.setState(GAME_STATES.MENU);
-        }
+        game.startNextLevel();
+        break;
+      case "replay":
+        game.startGame(1);
         break;
       case "menu":
         game.setState(GAME_STATES.MENU);

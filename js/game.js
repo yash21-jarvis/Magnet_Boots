@@ -71,6 +71,7 @@
       this.storage = global.MagnetBoots.GameStorage
         ? new global.MagnetBoots.GameStorage()
         : null;
+      this.runStats = { levelScores: {}, levelTimes: {}, achievements: [] };
 
       this.particles = Array.from({ length: 42 }, (_, idx) => ({
         x: (idx * 73) % 1000 / 1000,
@@ -195,6 +196,8 @@
         magnetActive: this.magnet ? this.magnet.active : false,
         magnetConnected: this.player ? this.player.magnetConnected : false,
         score: this.score,
+        completionSummary: this.getCompletionSummary(),
+        victorySummary: this.getVictorySummary(),
         timeRemaining: this.timeRemaining,
         lives: this.lives,
         health: this.health,
@@ -254,16 +257,32 @@
     }
 
     startGame(levelId) {
+      let continueRun = false;
+      if (levelId && typeof levelId === "object") {
+        continueRun = Boolean(levelId.continueRun);
+        levelId = levelId.levelId;
+      }
       if (typeof levelId === "number" && !this.selectLevel(levelId)) {
         return false;
       }
       if (!this.isLevelUnlocked(this.selectedLevel)) {
         return false;
       }
+      if (!continueRun) {
+        this.runStats = { levelScores: {}, levelTimes: {}, achievements: [] };
+      }
       this.resetLevelState();
       this.setState(GAME_STATES.PLAYING);
       this.notify();
       return true;
+    }
+
+    startNextLevel() {
+      const nextLevel = this.selectedLevel + 1;
+      if (nextLevel > LEVELS.length || !this.isLevelUnlocked(nextLevel)) {
+        return false;
+      }
+      return this.startGame({ levelId: nextLevel, continueRun: true });
     }
 
     resetLevelState() {
@@ -341,6 +360,78 @@
       } else {
         this.score += points;
       }
+    }
+
+    recordLevelCompletion() {
+      const levelId = this.selectedLevel;
+      const timeTaken = Math.max(
+        0,
+        (this.currentLevel.timeLimit || this.timeRemaining) - this.timeRemaining
+      );
+      this.runStats.levelScores[levelId] = this.score;
+      this.runStats.levelTimes[levelId] = timeTaken;
+
+      const allItems = (this.currentLevel.collectibles || []).concat(this.currentLevel.keys || []);
+      if (allItems.length && allItems.every((item) => item.collected)) {
+        this.addAchievement("Scavenger");
+      }
+      if (this.health === this.maxHealth && this.lives === 3) {
+        this.addAchievement("Untouched");
+      }
+      if (this.timeRemaining >= (this.currentLevel.timeLimit || 0) * 0.5) {
+        this.addAchievement("Speedrunner");
+      }
+      if (!this.runStats.achievements.includes("First Escape")) {
+        this.addAchievement("First Escape");
+      }
+      if (levelId === LEVELS.length) {
+        this.addAchievement("Mission Complete");
+      }
+      if (this.storage) {
+        this.storage.saveHighScore(levelId, this.score);
+        this.storage.unlockLevel(Math.min(levelId + 1, LEVELS.length));
+      }
+    }
+
+    addAchievement(name) {
+      if (!this.runStats.achievements.includes(name)) {
+        this.runStats.achievements.push(name);
+      }
+    }
+
+    getRunTotals() {
+      const scores = Object.values(this.runStats.levelScores);
+      const times = Object.values(this.runStats.levelTimes);
+      return {
+        score: scores.reduce((total, value) => total + value, 0),
+        time: times.reduce((total, value) => total + value, 0),
+      };
+    }
+
+    formatDuration(seconds) {
+      const duration = Math.max(0, Math.floor(seconds || 0));
+      const minutes = Math.floor(duration / 60);
+      const remainder = duration % 60;
+      return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+    }
+
+    getCompletionSummary() {
+      if (!this.currentLevel) {
+        return "";
+      }
+      const timeTaken = (this.currentLevel.timeLimit || 0) - this.timeRemaining;
+      const earned = this.runStats.achievements.length
+        ? this.runStats.achievements.join(", ")
+        : "None yet";
+      return `Level score: ${this.score} · Time: ${this.formatDuration(timeTaken)} · Best: ${this.getHighScore(this.selectedLevel)} · Achievements: ${earned}`;
+    }
+
+    getVictorySummary() {
+      const totals = this.getRunTotals();
+      const earned = this.runStats.achievements.length
+        ? this.runStats.achievements.join(", ")
+        : "None";
+      return `Final score: ${totals.score} · Total time: ${this.formatDuration(totals.time)} · Achievements: ${earned}`;
     }
 
     spawnEffectParticles(x, y, color) {
@@ -594,10 +685,7 @@
           );
           this.score = this.scoring.score;
         }
-        if (this.storage) {
-          this.storage.saveHighScore(this.selectedLevel, this.score);
-          this.storage.unlockLevel(Math.min(this.selectedLevel + 1, LEVELS.length));
-        }
+        this.recordLevelCompletion();
         this.setState(
           this.selectedLevel === LEVELS.length
             ? GAME_STATES.VICTORY
