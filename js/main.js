@@ -216,8 +216,8 @@
       if (mapped) {
         if (game.getState() === GAME_STATES.PLAYING) {
           event.preventDefault();
+          game.setInputKey(mapped, true);
         }
-        game.setInputKey(mapped, true);
       }
 
       if (event.code === "F1") {
@@ -229,7 +229,10 @@
         event.code === "KeyR" &&
         !event.repeat &&
         (game.getState() === GAME_STATES.PLAYING ||
-          game.getState() === GAME_STATES.PAUSED)
+          game.getState() === GAME_STATES.PAUSED ||
+          game.getState() === GAME_STATES.LEVEL_COMPLETED ||
+          game.getState() === GAME_STATES.GAME_OVER ||
+          game.getState() === GAME_STATES.VICTORY)
       ) {
         game.restartLevel();
       } else if (event.key === "Escape") {

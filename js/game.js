@@ -289,6 +289,11 @@
       }
       this.previousState = this.state;
       this.state = nextState;
+      if (nextState !== GAME_STATES.PLAYING) {
+        Object.keys(this.input).forEach((key) => {
+          this.input[key] = false;
+        });
+      }
 
       if (this.soundEnabled) {
         if (nextState === GAME_STATES.PLAYING) {
@@ -358,6 +363,11 @@
       });
       this.objectivesSummary = this.computeObjectivesSummary();
       this.hintText = "";
+      this.time = 0;
+      this.playPulse = 0;
+      Object.keys(this.input).forEach((key) => {
+        this.input[key] = false;
+      });
       this.cameraX = 0;
       this.cameraY = 0;
       this.accumulator = 0;
@@ -638,14 +648,20 @@
           this.storage.saveHighScore(this.selectedLevel, this.score);
           this.storage.unlockLevel(Math.min(this.selectedLevel + 1, LEVELS.length));
         }
-        this.setState(GAME_STATES.LEVEL_COMPLETED);
+        this.setState(
+          this.selectedLevel === LEVELS.length
+            ? GAME_STATES.VICTORY
+            : GAME_STATES.LEVEL_COMPLETED
+        );
       }
     }
 
     update(dt) {
       const clampedDt = Math.min(dt, 0.1);
-      this.time += clampedDt;
-      if (this.environment) {
+      if (this.state !== GAME_STATES.PAUSED) {
+        this.time += clampedDt;
+      }
+      if (this.environment && this.state !== GAME_STATES.PAUSED) {
         this.environment.update(clampedDt);
       }
       if (this.state === GAME_STATES.PLAYING) {
@@ -832,28 +848,6 @@
             continue;
           }
 
-          if (level.keys) {
-            for (let i = 0; i < level.keys.length; i += 1) {
-              const key = level.keys[i];
-              if (key.collected || key.revealed === false) {
-                continue;
-              }
-              const bob = Math.sin(this.time * 4 + key.x * 0.03) * 3;
-              ctx.save();
-              ctx.translate(key.x, key.y + bob);
-              ctx.strokeStyle = "#facc15";
-              ctx.lineWidth = 4;
-              ctx.beginPath();
-              ctx.arc(-4, 0, 6, 0, Math.PI * 2);
-              ctx.moveTo(2, 0);
-              ctx.lineTo(13, 0);
-              ctx.lineTo(13, 5);
-              ctx.moveTo(8, 0);
-              ctx.lineTo(8, 4);
-              ctx.stroke();
-              ctx.restore();
-            }
-          }
           const bob = Math.sin(this.time * 4 + c.x * 0.05) * 3;
           ctx.save();
           ctx.fillStyle = "rgba(250, 204, 21, 0.22)";
@@ -867,6 +861,29 @@
           ctx.restore();
         }
       }
+
+      if (level.keys) {
+        for (let i = 0; i < level.keys.length; i += 1) {
+          const key = level.keys[i];
+          if (key.collected || key.revealed === false) {
+            continue;
+          }
+          const bob = Math.sin(this.time * 4 + key.x * 0.03) * 3;
+          ctx.save();
+          ctx.translate(key.x, key.y + bob);
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(-4, 0, 6, 0, Math.PI * 2);
+          ctx.moveTo(2, 0);
+          ctx.lineTo(13, 0);
+          ctx.lineTo(13, 5);
+          ctx.moveTo(8, 0);
+          ctx.lineTo(8, 4);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
     }
 
     render(ctx, width, height) {
@@ -874,7 +891,8 @@
         (this.state === GAME_STATES.PLAYING ||
           this.state === GAME_STATES.PAUSED ||
           this.state === GAME_STATES.LEVEL_COMPLETED ||
-          this.state === GAME_STATES.GAME_OVER) &&
+          this.state === GAME_STATES.GAME_OVER ||
+          this.state === GAME_STATES.VICTORY) &&
         this.environment &&
         this.currentLevel
       ) {
